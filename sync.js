@@ -1,8 +1,10 @@
-/* Sinkron Google Drive (scope drive.file). Isi file di Drive selalu terenkripsi:
+/* Sinkron Google Drive. Folder kantor bisa dibagikan ke akun Google lain (mis. notaris & staf beda Gmail).
+   Scope "drive" dipakai agar folder yang dibagikan ke akun lain bisa dibaca; aplikasi hanya membuka folder "Assist Notaris".
+   Isi file di Drive selalu terenkripsi:
    { app, schema, header, payload: {iv, ct} }  — header berisi salt + kunci terbungkus (tanpa kata sandi). */
 (function () {
   'use strict';
-  const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+  const SCOPE = 'https://www.googleapis.com/auth/drive';
   const FOLDER_NAME = 'Assist Notaris';
   const FILE_NAME = 'notaris-data.anx';
   const SCHEMA = 1;
@@ -11,8 +13,8 @@
   const D = 'https://www.googleapis.com/drive/v3/files', U = 'https://www.googleapis.com/upload/drive/v3/files';
 
   let tokenClient = null, tokenClientFor = '', token = null, tokenExp = 0, gsiPromise = null;
-  try { const t = LS.getItem('wn_tok'), e = Number(LS.getItem('wn_tok_exp')) || 0; if (t && Date.now() < e) { token = t; tokenExp = e; } } catch (err) { /* abaikan */ }
-  const keepToken = () => { try { if (token) { LS.setItem('wn_tok', token); LS.setItem('wn_tok_exp', String(tokenExp)); } else { LS.removeItem('wn_tok'); LS.removeItem('wn_tok_exp'); } } catch (err) { /* abaikan */ } };
+  try { const t = LS.getItem('wn_tok'), e = Number(LS.getItem('wn_tok_exp')) || 0; if (t && Date.now() < e && LS.getItem('wn_tok_scope') === SCOPE) { token = t; tokenExp = e; } } catch (err) { /* abaikan */ }
+  const keepToken = () => { try { if (token) { LS.setItem('wn_tok', token); LS.setItem('wn_tok_exp', String(tokenExp)); LS.setItem('wn_tok_scope', SCOPE); } else { LS.removeItem('wn_tok'); LS.removeItem('wn_tok_exp'); } } catch (err) { /* abaikan */ } };
   const clientId = () => (LS.getItem(K.client) || '').trim();
   const isConnected = () => LS.getItem(K.on) === '1' && !!clientId();
   const hasToken = () => !!token && Date.now() < tokenExp;
@@ -91,9 +93,18 @@
   /** Ambil header kantor dari Drive (untuk perangkat baru). null = belum ada data kantor di Drive ini. */
   async function fetchHeader() {
     await getToken(true);
-    const fileId = await dataFileId();
-    const remote = await download(fileId);
-    return remote ? remote.header : null;
+    [K.folder, K.file, K.ver, K.att].forEach((k) => LS.removeItem(k));
+    // hanya mencari (tidak membuat) — folder bisa milik akun lain yang membagikannya
+    const q1 = `name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
+    const folders = (await j(`${D}?q=${encodeURIComponent(q1)}&orderBy=createdTime&fields=files(id)&spaces=drive&includeItemsFromAllDrives=true&supportsAllDrives=true`)).files || [];
+    for (const f of folders) {
+      const q2 = `name='${FILE_NAME}' and '${f.id}' in parents and trashed=false`;
+      const file = ((await j(`${D}?q=${encodeURIComponent(q2)}&orderBy=createdTime&fields=files(id)&spaces=drive`)).files || [])[0];
+      if (!file) continue;
+      const remote = await download(file.id);
+      if (remote && remote.header) { LS.setItem(K.folder, f.id); LS.setItem(K.file, file.id); return remote.header; }
+    }
+    return null;
   }
 
   /** getLocal(): array record; applyMerged(array); header: header kantor; opts.dirty */
@@ -163,6 +174,30 @@
     return JSON.parse(await (await api(`${D}/${fid}?alt=media`)).text());
   }
 
+  /* ---------- Berbagi folder kantor ke akun Google lain ---------- */
+  async function rootFolder() { return ensure(FOLDER_NAME, 'application/vnd.google-apps.folder', null, K.folder); }
+  async function listShares() {
+    await getToken(true);
+    const id = await rootFolder();
+    const r = await j(`${D}/${id}/permissions?fields=permissions(id,emailAddress,role,displayName,type)`);
+    return r.permissions || [];
+  }
+  async function share(email) {
+    await getToken(true);
+    const id = await rootFolder();
+    const msg = 'Anda diundang memakai Assist Notaris. Buka aplikasinya, pilih "Gabung kantor yang sudah ada", lalu login dengan akun Google ini.';
+    await j(`${D}/${id}/permissions?sendNotificationEmail=true&emailMessage=${encodeURIComponent(msg)}&fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'user', role: 'writer', emailAddress: email }) });
+  }
+  async function unshare(permId) {
+    await getToken(true);
+    const id = await rootFolder();
+    await api(`${D}/${id}/permissions/${permId}`, { method: 'DELETE' });
+  }
+  async function whoami() {
+    await getToken(true);
+    return (await j('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)')).user;
+  }
+
   let lastRefresh = 0;
   function refreshToken() {
     if (hasToken() || !isConnected() || Date.now() - lastRefresh < 60000) return Promise.resolve(token);
@@ -170,5 +205,5 @@
   }
   const warmup = () => (isConnected() ? loadGsi().catch(() => {}) : Promise.resolve());
 
-  window.DriveSync = { K, clientId, isConnected, hasToken, lastSync, connect, disconnect, sync, fetchHeader, putAttachment, getAttachment, refreshToken, warmup, getToken };
+  window.DriveSync = { listShares, share, unshare, whoami, K, clientId, isConnected, hasToken, lastSync, connect, disconnect, sync, fetchHeader, putAttachment, getAttachment, refreshToken, warmup, getToken };
 })();

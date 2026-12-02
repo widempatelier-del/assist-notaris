@@ -138,7 +138,7 @@
 
   function screenJoin() {
     showGate(`<div class="gatebox"><h2>Gabung kantor</h2>
-      <p class="muted small">Untuk perangkat kedua dan seterusnya (PC staf, HP notaris). Pakai akun Google kantor yang sama dengan perangkat pertama.</p>
+      <p class="muted small">Untuk perangkat kedua dan seterusnya. Login dengan akun Google Anda sendiri yang <b>sudah diberi akses</b> dari perangkat pertama (Pengaturan → Sinkron Drive → Bagikan akses), atau akun Google yang sama dengan perangkat pertama.</p>
       ${field('client', 'Client ID Google', DS.clientId(), { ph: '…apps.googleusercontent.com', hint: 'Sama dengan yang dipakai di perangkat pertama (lihat Pengaturan → Sinkron).' })}
       <div class="row"><button class="btn" id="back">Kembali</button><span class="sp"></span><button class="btn pri" id="go">Hubungkan Google Drive</button></div>
       <p class="small muted" id="msg"></p></div>`, (g) => {
@@ -148,7 +148,7 @@
         LS.setItem(DS.K.client, id); $('#msg', g).textContent = 'Menghubungkan…';
         try {
           await DS.connect(); const header = await DS.fetchHeader();
-          if (!header) { $('#msg', g).textContent = 'Belum ada data kantor di Google Drive akun ini. Buat kantor baru di perangkat pertama, aktifkan sinkron, lalu coba lagi.'; return; }
+          if (!header) { $('#msg', g).textContent = 'Belum ada data kantor yang bisa dibaca akun Google ini. Pastikan perangkat pertama sudah sinkron dan sudah membagikan akses ke akun ini (Pengaturan → Sinkron Drive), lalu coba lagi.'; return; }
           S.header = header; screenPassword(true);
         } catch (e) { $('#msg', g).textContent = e.message; }
       };
@@ -386,11 +386,12 @@
         <hr><div class="small muted"><b>Hak akses:</b> Notaris — semua. Staf akta — berkas, pihak, draf akta, protokol. Staf PPAT — seperti staf akta + tracking PPAT. Keuangan — dasbor & berkas (menu keuangan lengkap di Fase 2). Hanya notaris yang bisa menyetujui draf, memberi/membatalkan nomor akta, mengelola pengguna dan template.</div></div>`;
     }
     if (tab === 'sinkron') body = `<div class="card" style="max-width:760px"><h3>Sinkron Google Drive</h3>
-      <p class="small muted">Semua perangkat kantor memakai <b>satu akun Google kantor</b> untuk sinkron. Setiap orang tetap masuk dengan nama &amp; PIN sendiri, sehingga log audit tercatat per orang. File di Drive selalu terenkripsi.</p>
+      <p class="small muted">Data kantor disimpan terenkripsi di folder <b>Assist Notaris</b> di Google Drive akun yang pertama kali menghubungkan. Akun Google lain (notaris/staf di kota lain) bisa ikut memakai setelah folder dibagikan di bawah. Setiap orang tetap masuk dengan nama &amp; PIN sendiri.</p>
       ${field('client', 'Client ID Google', DS.clientId(), { ph: '…apps.googleusercontent.com', hint: 'Cara membuat: lihat PANDUAN.md langkah 2.' })}
       <div class="row">${DS.isConnected() ? `<span class="b ok">Terhubung</span><span class="small muted">Sinkron terakhir: ${DS.lastSync() ? ago(DS.lastSync()) : '-'}</span><span class="sp"></span><button class="btn" data-act="syncNow">Sinkron sekarang</button><button class="btn danger" data-act="driveOff">Putuskan</button>` : `<button class="btn pri" data-act="driveOn">Hubungkan Google Drive</button>`}</div>
       ${syncErr ? `<p class="warnbox small">${esc(syncErr)}</p>` : ''}
-      <hr><div class="small muted">Perangkat lain: buka aplikasi → <b>Gabung kantor yang sudah ada</b> → isi Client ID yang sama → masuk dengan akun Google kantor → masukkan kata sandi kantor.</div></div>`;
+      ${DS.isConnected() ? `<div id="shareBox" class="small muted" style="margin-top:12px">Memuat akun yang memakai kantor ini…</div>` : ''}
+      <hr><div class="small muted">Perangkat lain: buka aplikasi → <b>Gabung kantor yang sudah ada</b> → isi Client ID yang sama → login dengan akun Google yang sudah diberi akses → masukkan kata sandi kantor.</div></div>`;
     if (tab === 'keamanan') body = `<div class="grid g2"><form class="card" id="fPw"><h3>Ganti kata sandi kantor</h3>${field('old', 'Kata sandi lama', '', { type: 'password' })}${field('pw1', 'Kata sandi baru', '', { type: 'password' })}${field('pw2', 'Ulangi', '', { type: 'password' })}<button class="btn pri">Ganti</button><p class="small muted">Perangkat lain yang sudah "diingat" tetap bisa dibuka; perangkat yang meminta kata sandi memakai kata sandi baru setelah sinkron.</p></form>
       <div class="card"><h3>Cadangan</h3><p class="small muted">File cadangan berisi seluruh data + lampiran, terenkripsi dengan kunci kantor. Simpan juga di flashdisk/hard disk kantor secara berkala.</p><div class="row"><button class="btn pri" data-act="bExp">Unduh cadangan (.anx)</button><button class="btn" data-act="bImp">Gabungkan dari cadangan</button></div>
       <hr><h3>Perangkat ini</h3><label class="check"><input type="checkbox" id="askpw" ${LS.getItem('wn_askpw') === '1' ? 'checked' : ''}> Selalu minta kata sandi kantor saat aplikasi dibuka</label></div></div>`;
@@ -400,6 +401,21 @@
     }
     $('#view').innerHTML = `<div class="tabs">${tabs.map(([id, l]) => `<button class="${tab === id ? 'on' : ''}" onclick="location.hash='#/pengaturan/${id}'">${l}</button>`).join('')}</div>${body}`;
     const v = $('#view');
+    const sb = $('#shareBox', v);
+    if (sb) (async () => {
+      try {
+        const [me, perms] = await Promise.all([DS.whoami(), DS.listShares()]);
+        const isN = S.user.peran === 'notaris';
+        sb.className = '';
+        sb.innerHTML = `<hr><h3>Akun Google yang memakai kantor ini</h3><p class="small muted">Perangkat ini login sebagai <b>${esc(me.emailAddress)}</b>.</p>
+          <table class="t small">${perms.filter((p) => p.type === 'user').map((p) => `<tr><td>${esc(p.emailAddress || p.displayName || '-')}</td><td>${p.role === 'owner' ? '<span class="b acc">Pemilik folder</span>' : '<span class="b ok">Bisa sinkron</span>'}</td><td class="right">${isN && p.role !== 'owner' ? `<button class="btn sm danger" data-unshare="${esc(p.id)}">Cabut</button>` : ''}</td></tr>`).join('')}</table>
+          ${isN ? `<form id="fShare" class="row" style="margin-top:10px"><input class="in" name="email" type="email" placeholder="gmail notaris / staf di kota lain" style="flex:1;min-width:220px" required><button class="btn pri">Bagikan akses</button></form>
+          <p class="small muted">Akun yang diundang juga harus terdaftar sebagai <i>Test user</i> di Google Cloud selama aplikasi belum diverifikasi Google.</p>` : ''}`;
+        const fs = $('#fShare', sb);
+        if (fs) fs.onsubmit = async (e) => { e.preventDefault(); const em = fs.email.value.trim(); try { await DS.share(em); log('Bagikan kantor ke akun Google', em); toast('Akses dibagikan ke ' + em); rerender(); } catch (err) { toast(err.message); } };
+        $$('[data-unshare]', sb).forEach((b) => (b.onclick = async () => { if (!confirm('Cabut akses akun ini dari folder kantor?')) return; try { await DS.unshare(b.dataset.unshare); log('Cabut akses akun Google'); rerender(); } catch (err) { toast(err.message); } }));
+      } catch (err) { sb.innerHTML = `<p class="warnbox small">Daftar akun belum bisa dimuat: ${esc(err.message)}. Klik "Sinkron sekarang" lalu buka lagi tab ini.</p>`; }
+    })();
     const fPin = $('#fPin', v); if (fPin) fPin.onsubmit = async (e) => {
       e.preventDefault(); const d = formData(fPin);
       if (S.user.pinHash !== (await V.sha(S.header.kantorId + ':' + d.old))) return toast('PIN lama salah');

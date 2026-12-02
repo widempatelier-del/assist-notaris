@@ -34,7 +34,7 @@ Jika belum punya:
 3. Buka **Clients → Create client → Web application**, lalu tambahkan **Authorized JavaScript origins**: `https://widempatelier-del.github.io`
 4. Salin Client ID-nya.
 
-> Izin yang diminta hanya `drive.file`: aplikasi hanya bisa melihat file yang dibuatnya sendiri.
+> Aplikasi meminta izin Google Drive agar folder kantor yang dibagikan antarakun bisa dibaca. Aplikasi hanya membuka folder **Assist Notaris**, dan semua isinya terenkripsi.
 > Untuk dijual ke banyak kantor, tambahkan email Google tiap kantor di *Test users* (maksimal 100). Bisa juga ajukan verifikasi aplikasi ke Google supaya batas itu hilang.
 
 ## Langkah 3 — Perangkat pertama (komputer notaris)
@@ -46,10 +46,17 @@ Jika belum punya:
 5. Buka **Pengaturan → Pengguna & peran**, lalu tambahkan staf beserta PIN awalnya.
 6. Buka **Pengaturan → Sinkron Drive**, tempel Client ID, lalu klik **Hubungkan**. Gunakan **akun Google kantor**.
 
+## Langkah 3b — Memakai bersama dari kota lain (akun Google berbeda)
+
+Contoh: perangkat pertama memakai akun Widemp di Cianjur, sedangkan Ibu notaris di Jakarta memakai Gmail sendiri.
+1. Daftarkan Gmail Ibu di Google Cloud → **Audience → Test users**.
+2. Di perangkat pertama, buka **Pengaturan → Sinkron Drive → Bagikan akses**, lalu isi Gmail Ibu. Ibu akan menerima email undangan dari Google Drive.
+3. Di laptop Ibu, lanjutkan ke Langkah 4 dengan **Gmail Ibu sendiri**.
+
 ## Langkah 4 — Perangkat lain (PC staf, HP notaris)
 
 1. Buka alamat aplikasi, lalu pilih **Gabung kantor yang sudah ada**.
-2. Isi Client ID yang sama, lalu login dengan **akun Google kantor yang sama**.
+2. Isi Client ID yang sama, lalu login dengan akun Google yang **sudah diberi akses** (atau akun yang sama dengan perangkat pertama).
 3. Masukkan **kata sandi kantor**. Centang "Ingat di perangkat ini" supaya selanjutnya cukup memakai PIN.
 4. Staf memilih namanya, lalu masuk dengan PIN.
 
