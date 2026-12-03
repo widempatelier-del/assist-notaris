@@ -164,7 +164,9 @@
   }
 
   /* ---------- Penyebutan pihak dalam akta ---------- */
-  const titleCase = (s) => String(s || '').toLowerCase().replace(/(^|[\s(/-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+  const titleCase = (s) => String(s || '').toLowerCase().replace(/(^|[\s(/-])([a-z])/g, (m, a, b) => a + b.toUpperCase())
+    .replace(/\b([IVXLivxl]{1,4})\b/g, (w) => (/^(i|v|x|ii|iii|iv|vi|vii|viii|ix|xi|xii)$/i.test(w) && w.length > 1 ? w.toUpperCase() : w))
+    .replace(/\b(\w*\d\w*)\b/g, (w) => w.toUpperCase());
   function sebutan(p) {
     if (p.jenis === 'badan') return '';
     if (p.jk === 'P') return /BELUM/i.test(p.statusKawin || '') ? 'Nona' : 'Nyonya';
@@ -236,7 +238,7 @@
       prev = s;
       s = s.replace(/\{\{#if\s+(!?)([\w.]+)\}\}((?:(?!\{\{#if)[\s\S])*?)\{\{\/if\}\}/, (m, neg, key, body) => {
         const [yes, no = ''] = body.split('{{else}}');
-        let v = lookup(ctx, key); if (Array.isArray(v)) v = v.length > 1 ? '1' : '';
+        let v = lookup(ctx, key); if (Array.isArray(v)) v = v.length ? '1' : '';
         const truthy = !!v && v !== '0';
         return (neg ? !truthy : truthy) ? yes : no;
       });
@@ -254,6 +256,7 @@
     for (const [role, list] of Object.entries(pihakByRole || {})) ctx[role] = list.map((p) => personVars(p, tgl));
     ctx.akta = {
       nomor: (akta && akta.nomor) || '___', tanggal: fmtDateLong(tgl), tanggal_huruf: tanggalHuruf(tgl), hari: hariDari(tgl),
+      tanggal_huruf_saja: (() => { const d = parseIso(tgl); return d ? `${terbilang(d.getDate())} ${BULAN[d.getMonth()]} ${terbilang(d.getFullYear())}` : ''; })(),
       jam: (akta && akta.jam) || '', jam_huruf: jamHuruf(akta && akta.jam, (kantor && kantor.zona) || 'WIB'), judul: (akta && akta.judul) || '',
     };
     ctx.notaris = { nama: (kantor && kantor.namaNotaris) || '', gelar: (kantor && kantor.gelar) || '', kedudukan: (kantor && kantor.kedudukan) || '', wilayah: (kantor && kantor.wilayah) || '', alamat: (kantor && kantor.alamat) || '' };
@@ -311,7 +314,7 @@
     { id: 'kuasa', label: 'Kuasa Menjual', kategori: 'notaris', dok: ['ktp', 'kk', 'pasangan', 'sertifikat'], template: 'kuasa' },
     { id: 'sewa', label: 'Perjanjian Sewa Menyewa', kategori: 'notaris', dok: ['ktp', 'npwp', 'sertifikat', 'perjanjian'], template: 'sewa' },
     { id: 'cv', label: 'Pendirian CV', kategori: 'notaris', dok: ['ktp', 'npwp', 'namaBadan', 'modal', 'domisili'], ahu: true, template: 'cv' },
-    { id: 'pt', label: 'Pendirian PT', kategori: 'notaris', dok: ['ktp', 'npwp', 'namaBadan', 'modal', 'domisili'], ahu: true },
+    { id: 'pt', label: 'Pendirian PT', kategori: 'notaris', dok: ['ktp', 'npwp', 'namaBadan', 'modal', 'domisili'], ahu: true, template: 'sirkuler-pt' },
     { id: 'perubahan', label: 'Perubahan Anggaran Dasar / Data', kategori: 'notaris', dok: ['ad', 'sk', 'ktp', 'npwp'], ahu: true },
     { id: 'waris', label: 'Keterangan Hak Waris / Wasiat', kategori: 'notaris', dok: ['ktp', 'kk', 'kematian', 'nikah'] },
     { id: 'legalisasi', label: 'Legalisasi / Waarmerking', kategori: 'notaris', dok: ['ktp', 'perjanjian'] },
@@ -331,7 +334,7 @@
     notaris: { label: 'Notaris / PPAT', can: ['*'] },
     akta: { label: 'Staf akta', can: ['dash', 'berkas', 'pihak', 'akta', 'protokol', 'ppat.view'] },
     ppat: { label: 'Staf PPAT', can: ['dash', 'berkas', 'pihak', 'akta', 'ppat', 'protokol'] },
-    keuangan: { label: 'Keuangan', can: ['dash', 'berkas'] },
+    keuangan: { label: 'Keuangan', can: ['dash', 'berkas', 'keuangan'] },
   };
   const can = (user, perm) => !!user && (ROLES[user.peran] || { can: [] }).can.some((c) => c === '*' || c === perm || perm.startsWith(c + '.'));
 

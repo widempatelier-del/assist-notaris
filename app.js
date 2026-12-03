@@ -234,6 +234,7 @@
     { id: 'pihak', label: 'Data Pihak', icon: '☺', perm: 'pihak' },
     { id: 'akta', label: 'Akta & Draf', icon: '✎', perm: 'akta' },
     { id: 'ppat', label: 'Tracking PPAT', icon: '⇄', perm: 'ppat.view' },
+    { id: 'keuangan', label: 'Keuangan', icon: '₨', perm: 'keuangan' },
     { sep: 'Protokol' },
     { id: 'protokol', label: 'Repertorium & Klapper', icon: '☰', perm: 'protokol' },
     { id: 'template', label: 'Template Akta', icon: '❏', perm: 'akta' },
@@ -366,7 +367,7 @@
   Views.pengaturan = function (tab) {
     const isN = S.user.peran === 'notaris';
     tab = tab || (isN ? 'kantor' : 'akun');
-    const tabs = [['akun', 'Akun saya'], ...(isN ? [['kantor', 'Profil kantor'], ['pengguna', 'Pengguna & peran']] : []), ['sinkron', 'Sinkron Drive'], ...(isN ? [['keamanan', 'Keamanan & cadangan'], ['log', 'Log audit']] : [])];
+    const tabs = [['akun', 'Akun saya'], ...(isN ? [['kantor', 'Profil kantor'], ['kop', 'Kop & dokumen'], ['pengguna', 'Pengguna & peran']] : []), ['sinkron', 'Sinkron Drive'], ...(isN ? [['keamanan', 'Keamanan & cadangan'], ['log', 'Log audit']] : [])];
     setTitle('Pengaturan');
     const k = kantor();
     let body = '';
@@ -378,12 +379,14 @@
       ${field('skNotaris', 'No. SK pengangkatan notaris', k.skNotaris)}${field('skPpat', 'No. SK pengangkatan PPAT', k.skPpat)}
       ${field('zona', 'Zona waktu', k.zona || 'WIB', { type: 'select', options: ['WIB', 'WITA', 'WIT'] })}${field('lockMin', 'Kunci otomatis setelah (menit)', k.lockMin || 10, { type: 'number' })}
       ${field('saksi1', 'Saksi tetap 1 (nama lengkap)', k.saksi1)}${field('saksi2', 'Saksi tetap 2 (nama lengkap)', k.saksi2)}
+      ${field('kertas', 'Kertas akta (ekspor Word)', k.kertas || 'A4', { type: 'select', options: [['A4', 'A4 (21 × 29,7 cm)'], ['F4', 'F4 / Folio (21,5 × 33 cm)']] })}${field('marginKiri', 'Margin kiri akta (cm)', k.marginKiri || '7', { hint: 'Akta biasanya memakai margin kiri lebar' })}
+      ${field('marginKanan', 'Margin kanan akta (cm)', k.marginKanan || '1')}${field('hurufAkta', 'Huruf akta', k.hurufAkta || 'Times New Roman', { type: 'select', options: ['Times New Roman', 'Bookman Old Style', 'Arial', 'Courier New'] })}
       </div><button class="btn pri">Simpan</button></form>`;
     if (tab === 'pengguna') {
       const us = S.records.filter((r) => r.type === 'user' && !r.deleted);
       body = `<div class="card"><h3>Pengguna<span class="sp"></span><button class="btn pri sm" data-act="uAdd">+ Tambah staf</button></h3>
         <table class="t"><tr><th>Nama</th><th>Peran</th><th>Email</th><th>Status</th><th></th></tr>${us.map((u) => `<tr><td><b>${esc(u.nama)}</b></td><td>${esc((C.ROLES[u.peran] || {}).label)}</td><td>${esc(u.email || '-')}</td><td>${u.aktif === false ? '<span class="b bad">Nonaktif</span>' : '<span class="b ok">Aktif</span>'}</td><td class="right"><button class="btn sm" data-act="uEdit" data-id="${u.id}">Ubah</button></td></tr>`).join('')}</table>
-        <hr><div class="small muted"><b>Hak akses:</b> Notaris — semua. Staf akta — berkas, pihak, draf akta, protokol. Staf PPAT — seperti staf akta + tracking PPAT. Keuangan — dasbor & berkas (menu keuangan lengkap di Fase 2). Hanya notaris yang bisa menyetujui draf, memberi/membatalkan nomor akta, mengelola pengguna dan template.</div></div>`;
+        <hr><div class="small muted"><b>Hak akses:</b> Notaris — semua. Staf akta — berkas, pihak, draf akta, protokol. Staf PPAT — seperti staf akta + tracking PPAT. Keuangan — dasbor, berkas, invoice, kwitansi, tanda terima. Hanya notaris yang bisa menyetujui draf, memberi/membatalkan nomor akta, mengelola pengguna dan template.</div></div>`;
     }
     if (tab === 'sinkron') body = `<div class="card" style="max-width:760px"><h3>Sinkron Google Drive</h3>
       <p class="small muted">Data kantor disimpan terenkripsi di folder <b>Assist Notaris</b> di Google Drive akun yang pertama kali menghubungkan. Akun Google lain (notaris/staf di kota lain) bisa ikut memakai setelah folder dibagikan di bawah. Setiap orang tetap masuk dengan nama &amp; PIN sendiri.</p>
@@ -401,6 +404,7 @@
     }
     $('#view').innerHTML = `<div class="tabs">${tabs.map(([id, l]) => `<button class="${tab === id ? 'on' : ''}" onclick="location.hash='#/pengaturan/${id}'">${l}</button>`).join('')}</div>${body}`;
     const v = $('#view');
+    if (tab === 'kop' && A2().KU) A2().KU.kopSettings(v);
     const sb = $('#shareBox', v);
     if (sb) (async () => {
       try {
@@ -462,6 +466,7 @@
       });
   }
 
+  const A2 = () => window.App;
   window.App = { S, C, V, DS, $, $$, esc, get, all, kantor, userName, save, remove, log, can, toast, openSheet, closeSheet, formData, field, download, initials, ago, setTitle, rerender, Views, addAttachment, attachmentBlob, runSync };
   document.addEventListener('DOMContentLoaded', () => { if (window.AppViews) window.AppViews(window.App); boot().catch((e) => { gate.innerHTML = `<div class="gatebox"><h2>Gagal membuka</h2><p>${esc(e.message)}</p></div>`; }); });
 })();

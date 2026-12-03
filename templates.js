@@ -197,6 +197,50 @@ Demikianlah akta ini dibuat di hadapan para pihak dan saksi-saksi:
 2. {{saksi2}};
 sebagai saksi-saksi, dan setelah dibacakan serta dijelaskan, maka sebagai bukti kebenaran pernyataan yang dikemukakan oleh PIHAK PERTAMA dan PIHAK KEDUA tersebut di atas, akta ini ditandatangani/dibubuhi cap ibu jari oleh PIHAK PERTAMA, PIHAK KEDUA, para saksi dan saya, PPAT.`,
     },
+    {
+      id: 'sirkuler-pt', nama: 'Sirkuler Pemegang Saham — Pendirian PT', layanan: 'pt', kategori: 'notaris',
+      roles: [
+        { key: 'pemegang', label: 'Pemegang Saham', attrs: [{ key: 'saham', label: 'Jumlah saham (lembar)', type: 'number' }] },
+        { key: 'pengurus', label: 'Pengurus (Direksi & Komisaris)', attrs: [{ key: 'jabatan', label: 'Jabatan', list: true }] },
+        { key: 'kuasa', label: 'Penerima kuasa untuk menghadap Notaris', optional: true },
+      ],
+      fields: [
+        { key: 'nama_pt', label: 'Nama PT (lengkap, mis. PT ZHANATU ZAHRA MANDIRI)' },
+        { key: 'kedudukan_pt', label: 'Alamat kedudukan PT (lengkap)' },
+        { key: 'tempat_rapat', label: 'Tempat rapat (kota & alamat)' },
+        { key: 'modal_dasar', label: 'Modal dasar (Rp)', type: 'money' },
+        { key: 'nominal', label: 'Nilai nominal per lembar saham (Rp)', type: 'money' },
+        { key: 'kbli', label: 'Bidang usaha / KBLI (satu per baris)', type: 'list' },
+      ],
+      body: `# SIRKULER PARA PEMEGANG SAHAM
+# {{nama_pt}}
+Pada hari ini, {{akta.hari}}, tanggal {{akta.tanggal_angka}} ({{akta.tanggal_huruf_saja}}), pukul {{akta.jam_huruf}}; bertempat di {{tempat_rapat}}, telah diselenggarakan Rapat Umum Pemegang Saham (RUPS) PERSEROAN TERBATAS {{nama_pt}}. Rapat ini dihadiri oleh:
+{{#each pemegang}}
+{{no}}. {{this.komparisi}};
+- sebagai pemilik dari/yang berhak atas {{this.saham}} ({{this.saham_huruf}}) lembar saham dalam Perseroan dengan nilai nominal seluruhnya sebesar {{this.nilai_saham}} ({{this.nilai_saham_huruf}});
+{{/each}}
+{{#if kuasa}}{{#each kuasa}}- {{this.komparisi}};
+{{/each}}{{/if}}- Para Pemegang Saham dengan ini memutuskan:
+1. Menyepakati pendirian perseroan dengan nama {{nama_pt}}, berkedudukan di {{kedudukan_pt}}.
+2. Menyetujui modal dasar Perseroan sebesar {{modal_dasar}} ({{modal_dasar_huruf}}), terbagi atas saham-saham dengan nilai nominal {{nominal}} ({{nominal_huruf}}) per lembar; dari modal dasar tersebut telah ditempatkan dan disetor {{total_saham}} ({{total_saham_huruf}}) lembar saham dengan nilai nominal seluruhnya sebesar {{total_nilai}} ({{total_nilai_huruf}}), oleh para pemegang saham sebagaimana disebutkan di atas.
+3. Menyepakati penunjukan pengurus Perseroan sebagai berikut:
+{{#each pengurus}}
+- {{this.sebutan}} {{this.nama}} : {{this.jabatan}};
+{{/each}}
+4. Menyepakati Perseroan bergerak di bidang usaha:
+{{#each kbli}}
+{{no}}. {{this}};
+{{/each}}
+5. Menyepakati dan menunjuk {{#each kuasa}}{{this.sebutan}} {{this.nama}}{{/each}} untuk menghadap dan menandatangani dokumen-dokumen yang diperlukan, termasuk menghadap Notaris guna proses pembuatan Akta Pendirian {{nama_pt}}, guna tercapainya maksud dan tujuan sebagaimana tertuang dalam keputusan sirkuler ini.
+6. Para Pemegang Saham dengan ini menjamin keabsahan dan kesepakatan yang tertuang dalam keputusan ini, serta menjamin keaslian identitas dan tanda tangan dari masing-masing pihak.
+- Keputusan ini dibuat untuk memenuhi ketentuan anggaran dasar Perseroan dan berlaku sejak pembubuhan tanda tangan terakhir para pemegang saham.
+
+# PARA PEMEGANG SAHAM
+{{#each pemegang}}
+
+{{no}}. ( {{this.nama}} )
+{{/each}}`,
+    },
   ];
   root.DefaultTemplates = T;
 })(typeof self !== 'undefined' ? self : this);

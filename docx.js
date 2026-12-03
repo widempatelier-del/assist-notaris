@@ -42,11 +42,13 @@
     const ind = m ? '<w:ind w:left="425" w:hanging="425"/>' : '';
     return `<w:p><w:pPr><w:jc w:val="both"/>${ind}</w:pPr>${m ? run(m[0].replace(/\s+$/, '') + '\t') + run(line.slice(m[0].length)) : run(line)}</w:p>`;
   }
+  const cm = (v, d) => Math.round((parseFloat(String(v == null ? '' : v).replace(',', '.')) || d) * 567);
   function build(text, opts = {}) {
+    const pg = opts.page === 'F4' ? { w: 12190, h: 18710 } : { w: 11906, h: 16838 };
     const lines = String(text).replace(/\r/g, '').split('\n').filter((l, i, a) => !(l.trim() === '' && (a[i - 1] || '').trim() === ''));
     const body = lines.map((l) => (l.trim() === '' ? '<w:p/>' : para(l))).join('');
     const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="12190" w:h="18710"/><w:pgMar w:top="1418" w:right="1134" w:bottom="1418" w:left="${opts.leftMargin || 2268}" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="${pg.w}" w:h="${pg.h}"/><w:pgMar w:top="1134" w:right="${cm(opts.right, 1)}" w:bottom="1134" w:left="${cm(opts.left, 4)}" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
     const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${opts.font || 'Times New Roman'}" w:hAnsi="${opts.font || 'Times New Roman'}" w:cs="${opts.font || 'Times New Roman'}"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="id-ID"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="360" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`;
     return zip([

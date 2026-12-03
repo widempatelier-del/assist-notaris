@@ -122,7 +122,7 @@ window.AppViews = function (A) {
     if (!b || b.deleted) { setTitle('Berkas'); $('#view').innerHTML = '<div class="card empty">Berkas tidak ditemukan.</div>'; return; }
     const l = C.layanan(b.layanan), si = stageIx(b.tahap);
     setTitle(b.judul, `<button class="btn" data-act="wa">Kabari klien (WA)</button><button class="btn" data-act="edit">Ubah</button>`);
-    const tabs = [['pihak', `Pihak (${(b.pihak || []).length})`], ['dokumen', `Dokumen (${docProgress(b).done}/${docProgress(b).total})`], ['akta', `Akta (${all('akta').filter((a) => a.berkasId === b.id).length})`], ...(b.ppat ? [['ppat', 'Tracking PPAT']] : []), ['riwayat', 'Riwayat']];
+    const tabs = [['pihak', `Pihak (${(b.pihak || []).length})`], ['dokumen', `Dokumen (${docProgress(b).done}/${docProgress(b).total})`], ['akta', `Akta (${all('akta').filter((a) => a.berkasId === b.id).length})`], ...(b.ppat ? [['ppat', 'Tracking PPAT']] : []), ['keuangan', can('keuangan') ? 'Keuangan' : 'Tanda terima'], ['riwayat', 'Riwayat']];
     let body = '';
     if (tab === 'pihak') {
       body = `<div class="card"><h3>Para pihak<span class="sp"></span><button class="btn sm pri" data-act="pAdd">+ Tambah pihak</button></h3>
@@ -148,6 +148,7 @@ window.AppViews = function (A) {
           <td><input class="in" data-k="noReg" value="${esc(v.noReg || '')}" style="width:120px"></td><td><input class="in" data-k="catatan" value="${esc(v.catatan || '')}"></td></tr>`; }).join('')}</table>
         <p class="small muted">Perubahan tersimpan otomatis. Status "Proses" yang melewati target ditandai merah di dasbor.</p></div>`;
     }
+    if (tab === 'keuangan') body = KU.berkasBody(b);
     if (tab === 'riwayat') {
       body = `<div class="card"><h3>Riwayat berkas</h3><ul class="tl">${(b.riwayat || []).slice().reverse().map((r) => `<li>${esc(r.teks)}<div class="when">${esc(userName(r.by))} · ${new Date(r.at).toLocaleString('id-ID')}</div></li>`).join('')}</ul>
         <form class="row" id="fNote"><input class="in" name="t" placeholder="Tambah catatan ke riwayat…" style="flex:1"><button class="btn">Tambah</button></form></div>`;
@@ -175,6 +176,7 @@ window.AppViews = function (A) {
       if (inp.dataset.k === 'status' && old !== inp.value) riwayat(b, `PPAT: ${(C.PPAT_STEPS.find((s) => s.id === sid) || {}).label} → ${inp.value}`);
       save(b); if (inp.dataset.k === 'status') rerender();
     })));
+    if (tab === 'keuangan') KU.bind(b, v);
     const fNote = $('#fNote', v); if (fNote) fNote.onsubmit = (e) => { e.preventDefault(); const t = fNote.t.value.trim(); if (!t) return; riwayat(b, t); save(b); rerender(); };
     v.onclick = (e) => {
       const btn = e.target.closest('[data-act]'); if (!btn) return;
@@ -402,8 +404,23 @@ window.AppViews = function (A) {
   function aktaContext(a, nomorToken) {
     const t = tplById(a.templateId) || { roles: [], fields: [] };
     const pihakByRole = {}; t.roles.forEach((r) => (pihakByRole[r.key] = (a.map[r.key] || []).map(get).filter(Boolean)));
-    const nested = {}; Object.entries(a.fields || {}).forEach(([k, v]) => { const fl = t.fields.find((x) => x.key === k); setPath(nested, k, fl && fl.type === 'money' && v ? C.fmtRp(C.parseNum(v)) : v); });
+    const nested = {}; Object.entries(a.fields || {}).forEach(([k, v]) => { const fl = t.fields.find((x) => x.key === k); setPath(nested, k, fl && fl.type === 'money' && v ? C.fmtRp(C.parseNum(v)) : fl && fl.type === 'list' ? String(v || '').split('\n').map((x) => x.trim()).filter(Boolean) : v); });
     const ctx = C.buildContext({ akta: a, berkas: get(a.berkasId), kantor: kantor(), pihakByRole, fields: nested });
+    const dA = C.parseIso(a.tanggal); if (dA) ctx.akta.tanggal_angka = `${C.pad(dA.getDate())}-${C.pad(dA.getMonth() + 1)}-${dA.getFullYear()}`;
+    // isian per orang (mis. jumlah saham, jabatan) + perhitungan nilai saham
+    const nominal = C.parseNum((a.fields || {}).nominal);
+    let totSaham = 0;
+    t.roles.forEach((r) => {
+      if (!r.attrs || !ctx[r.key]) return;
+      const ids = (a.map[r.key] || []).filter((id) => get(id));
+      ctx[r.key] = ctx[r.key].map((pv, i) => {
+        const at = Object.assign({}, ((a.attr || {})[r.key + ':' + ids[i]]) || {});
+        r.attrs.forEach((ad) => { if (ad.type === 'number' && at[ad.key]) { const n = C.parseNum(at[ad.key]); at[ad.key] = String(n); at[ad.key + '_huruf'] = C.terbilang(n); } });
+        if (at.saham) { const n = C.parseNum(at.saham); totSaham += n; if (nominal) { at.nilai_saham = C.fmtRp(n * nominal); at.nilai_saham_huruf = C.rupiahHuruf(n * nominal); } }
+        return Object.assign(pv, at);
+      });
+    });
+    if (totSaham) { ctx.total_saham = String(totSaham); ctx.total_saham_huruf = C.terbilang(totSaham); if (nominal) { ctx.total_nilai = C.fmtRp(totSaham * nominal); ctx.total_nilai_huruf = C.rupiahHuruf(totSaham * nominal); } }
     // angka uang: _huruf dihitung dari nilai mentah
     Object.entries(a.fields || {}).forEach(([k, v]) => { const fl = t.fields.find((x) => x.key === k); if (fl && fl.type === 'money' && v) setPath(ctx, k + '_huruf', C.rupiahHuruf(C.parseNum(v))); });
     if (nomorToken) ctx.akta.nomor = '{{akta.nomor}}';
@@ -439,10 +456,11 @@ window.AppViews = function (A) {
       <form class="card" id="fA" style="position:sticky;top:70px;max-height:calc(100vh - 90px);overflow:auto"><fieldset ${locked ? 'disabled' : ''} style="border:0;padding:0;margin:0">
         <h3>Akta</h3>${field('judul', 'Judul akta', a.judul)}<div class="fg">${field('tanggal', 'Tanggal', a.tanggal, { type: 'date' })}${field('jam', 'Jam', a.jam, { ph: '10.00' })}</div>
         <h3 style="margin-top:6px">Para pihak</h3>
-        ${t.roles.map((r) => `<div class="f"><label>${esc(r.label)}${r.optional ? ' <span class="muted">(opsional)</span>' : ''}</label><div>${(a.map[r.key] || []).map((id, i) => `<span class="chip">${esc(pname(id))} <a href="#" data-rm="${r.key}:${i}">✕</a></span>`).join('')}</div>
+        ${t.roles.map((r) => `<div class="f"><label>${esc(r.label)}${r.optional ? ' <span class="muted">(opsional)</span>' : ''}</label><div>${(a.map[r.key] || []).map((id, i) => r.attrs ? `<div style="border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:4px 0"><div class="row"><b class="small">${esc(pname(id))}</b><span class="sp"></span><a href="#" data-rm="${r.key}:${i}">✕</a></div><div class="row">${r.attrs.map((ad) => `<input class="in" style="flex:1;min-width:110px;padding:5px 8px" data-attr="${r.key}:${id}:${ad.key}" placeholder="${esc(ad.label)}" title="${esc(ad.label)}" value="${esc((((a.attr || {})[r.key + ':' + id]) || {})[ad.key] || '')}" ${ad.type === 'number' ? 'inputmode="numeric"' : ''} ${ad.list ? `list="dl-${ad.key}"` : ''}>`).join('')}</div></div>` : `<span class="chip">${esc(pname(id))} <a href="#" data-rm="${r.key}:${i}">✕</a></span>`).join('')}</div>
           <select class="in" data-role="${r.key}"><option value="">+ tambah…</option>${pool.filter((id) => get(id) && !(a.map[r.key] || []).includes(id)).map((id) => `<option value="${id}">${esc(pname(id))}</option>`).join('')}</select></div>`).join('')}
         <h3 style="margin-top:6px">Isian</h3>
-        ${t.fields.map((fl) => field('f:' + fl.key, fl.label, (a.fields || {})[fl.key] || '', { type: fl.type === 'number' ? 'text' : 'text', attr: fl.type === 'money' || fl.type === 'number' ? 'inputmode="numeric"' : '', hint: fl.type === 'money' && (a.fields || {})[fl.key] ? C.rupiahHuruf(C.parseNum(a.fields[fl.key])) : '' })).join('')}
+        <datalist id="dl-jabatan"><option>Direktur Utama</option><option>Direktur</option><option>Komisaris Utama</option><option>Komisaris</option></datalist>
+        ${t.fields.map((fl) => field('f:' + fl.key, fl.label, (a.fields || {})[fl.key] || '', { type: fl.type === 'list' || fl.type === 'textarea' ? 'textarea' : 'text', rows: fl.type === 'list' ? 5 : undefined, attr: fl.type === 'money' || fl.type === 'number' ? 'inputmode="numeric"' : '', hint: fl.type === 'money' && (a.fields || {})[fl.key] ? C.rupiahHuruf(C.parseNum(a.fields[fl.key])) : '' })).join('')}
         </fieldset></form>
       <div><div id="aw">${warnHtml(missing, warns)}</div>
         ${a.teks && !locked ? `<div class="infobox small" style="margin-bottom:8px">Teks diedit manual — perubahan data pihak/isian tidak otomatis masuk. "{{akta.nomor}}" akan terisi saat disetujui.</div><textarea class="paperedit" id="manual">${esc(a.teks)}</textarea>` : `<div class="paper" id="paper">${paperHtml(text)}</div>`}</div></div>`;
@@ -456,7 +474,11 @@ window.AppViews = function (A) {
         save(a); const r = aktaText(a); const p = $('#paper', v); if (p) p.innerHTML = paperHtml(r.text); $('#aw', v).innerHTML = warnHtml(r.missing, warns);
       }, 400);
     };
-    if (!locked) f.oninput = persistForm;
+    if (!locked) f.oninput = (e) => {
+      const at = e.target.dataset && e.target.dataset.attr;
+      if (at) { const [rk, pid, ak] = at.split(':'); a.attr = a.attr || {}; const key = rk + ':' + pid; a.attr[key] = Object.assign({}, a.attr[key], { [ak]: e.target.value }); }
+      persistForm();
+    };
     $$('[data-role]', v).forEach((s) => (s.onchange = () => { if (!s.value) return; a.map[s.dataset.role] = (a.map[s.dataset.role] || []).concat(s.value); save(a); rerender(); }));
     $$('[data-rm]', v).forEach((x) => (x.onclick = (e) => { e.preventDefault(); if (locked) return; const [k, i] = x.dataset.rm.split(':'); a.map[k].splice(+i, 1); save(a); rerender(); }));
     const man = $('#manual', v); if (man) man.oninput = () => { clearTimeout(t0); t0 = setTimeout(() => { a.teks = man.value; save(a); }, 500); };
@@ -465,7 +487,7 @@ window.AppViews = function (A) {
       const act = btn.dataset.act;
       if (act === 'manual') { const { t: tt, ctx } = aktaContext(a, true); a.teks = C.renderTemplate(tt.body, ctx); save(a); log('Edit manual draf', a.judul); rerender(); }
       if (act === 'reset') { if (confirm('Buang teks manual dan isi ulang dari data & template?')) { delete a.teks; save(a); rerender(); } }
-      if (act === 'docx') { const r = aktaText(a); download(window.Docx.build(r.text), `${a.nomor ? 'Akta ' + a.nomor.replace(/\//g, '-') : 'Draf'} - ${a.judul}.docx`.replace(/[\\/:*?"<>|]/g, '')); log('Unduh Word', a.judul); }
+      if (act === 'docx') { const r = aktaText(a); download(window.Docx.build(r.text, { page: kantor().kertas || 'A4', left: kantor().marginKiri || 7, right: kantor().marginKanan || 1, font: kantor().hurufAkta }), `${a.nomor ? 'Akta ' + a.nomor.replace(/\//g, '-') : 'Draf'} - ${a.judul}.docx`.replace(/[\\/:*?"<>|]/g, '')); log('Unduh Word', a.judul); }
       if (act === 'print') printAkta(a);
       if (act === 'ajukan') { if (missing.length && !confirm(`${missing.length} isian masih kosong. Tetap ajukan?`)) return; a.status = 'review'; delete a.catatanReview; save(a); const bb = get(a.berkasId); if (bb) { riwayat(bb, `Draf "${a.judul}" diajukan ke notaris`); if (stageIx(bb.tahap) < 3) bb.tahap = 'review'; save(bb); } log('Ajukan review', a.judul); rerender(); }
       if (act === 'kembali') { const c = prompt('Catatan untuk staf (apa yang perlu diperbaiki):'); if (c == null) return; a.status = 'draf'; a.catatanReview = c; save(a); log('Kembalikan draf', a.judul); rerender(); }
@@ -579,7 +601,7 @@ window.AppViews = function (A) {
     f.onsubmit = (e) => {
       e.preventDefault(); const d = formData(f);
       Object.assign(t, { nama: d.nama, kategori: d.kategori, body: d.body,
-        roles: parseLines(d.roles, ([key, label, o]) => ({ key, label: label || key, optional: /opsional/i.test(o || '') })),
+        roles: parseLines(d.roles, ([key, label, o]) => Object.assign({ key, label: label || key, optional: /opsional/i.test(o || '') }, ((t.roles || []).find((r) => r.key === key) || {}).attrs ? { attrs: (t.roles.find((r) => r.key === key)).attrs } : {})),
         fields: parseLines(d.fields, ([key, label, type, def]) => ({ key, label: label || key, type: type || 'text', def })) });
       save(t); log('Ubah template', t.nama); toast('Template disimpan');
     };
@@ -591,4 +613,6 @@ window.AppViews = function (A) {
       save(c); log('Salin template', t.nama); location.hash = '#/template/' + c.id;
     };
   }
+  const KU = window.AppKeuangan(A, { riwayat, isN, docProgress });
+  A.KU = KU;
 };
