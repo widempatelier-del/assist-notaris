@@ -379,8 +379,11 @@
       ${field('skNotaris', 'No. SK pengangkatan notaris', k.skNotaris)}${field('skPpat', 'No. SK pengangkatan PPAT', k.skPpat)}
       ${field('zona', 'Zona waktu', k.zona || 'WIB', { type: 'select', options: ['WIB', 'WITA', 'WIT'] })}${field('lockMin', 'Kunci otomatis setelah (menit)', k.lockMin || 10, { type: 'number' })}
       ${field('saksi1', 'Saksi tetap 1 (nama lengkap)', k.saksi1)}${field('saksi2', 'Saksi tetap 2 (nama lengkap)', k.saksi2)}
-      ${field('kertas', 'Kertas akta (ekspor Word)', k.kertas || 'A4', { type: 'select', options: [['A4', 'A4 (21 × 29,7 cm)'], ['F4', 'F4 / Folio (21,5 × 33 cm)']] })}${field('marginKiri', 'Margin kiri akta (cm)', k.marginKiri || '7', { hint: 'Akta biasanya memakai margin kiri lebar' })}
-      ${field('marginKanan', 'Margin kanan akta (cm)', k.marginKanan || '1')}${field('hurufAkta', 'Huruf akta', k.hurufAkta || 'Times New Roman', { type: 'select', options: ['Times New Roman', 'Bookman Old Style', 'Arial', 'Courier New'] })}
+      ${field('wilayahNotaris', 'Wilayah jabatan notaris', k.wilayahNotaris, { ph: 'mis. Provinsi Kalimantan Barat' })}${field('gelarSingkat', 'Gelar singkat (tanda tangan)', k.gelarSingkat, { ph: 'mis. S.H., M.Kn.' })}
+      ${field('kertas', 'Kertas akta (ekspor Word)', k.kertas || 'A4', { type: 'select', options: [['A4', 'A4 (21 × 29,7 cm)'], ['F4', 'F4 / Folio (21,5 × 33 cm)']] })}${field('hurufAkta', 'Huruf akta', k.hurufAkta || 'Courier New', { type: 'select', options: ['Courier New', 'Times New Roman', 'Bookman Old Style', 'Arial'] })}
+      ${field('marginKiri', 'Margin kiri akta (cm)', k.marginKiri || '7', { hint: 'Format kantor: 7 cm' })}${field('marginKanan', 'Margin kanan akta (cm)', k.marginKanan || '0.75')}
+      ${field('ukuranHuruf', 'Ukuran huruf (pt)', k.ukuranHuruf || '12')}${field('spasi', 'Spasi baris', k.spasi || '1.5', { type: 'select', options: [['1', '1'], ['1.15', '1,15'], ['1.5', '1,5'], ['2', '2']] })}
+      ${field('garisAkhir', 'Garis "-----" di akhir paragraf', k.garisAkhir || 'ya', { type: 'select', options: [['ya', 'Ya, sampai tepi kanan'], ['tidak', 'Tidak']] })}
       </div><button class="btn pri">Simpan</button></form>`;
     if (tab === 'pengguna') {
       const us = S.records.filter((r) => r.type === 'user' && !r.deleted);

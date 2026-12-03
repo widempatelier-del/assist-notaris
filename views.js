@@ -404,23 +404,31 @@ window.AppViews = function (A) {
   function aktaContext(a, nomorToken) {
     const t = tplById(a.templateId) || { roles: [], fields: [] };
     const pihakByRole = {}; t.roles.forEach((r) => (pihakByRole[r.key] = (a.map[r.key] || []).map(get).filter(Boolean)));
-    const nested = {}; Object.entries(a.fields || {}).forEach(([k, v]) => { const fl = t.fields.find((x) => x.key === k); setPath(nested, k, fl && fl.type === 'money' && v ? C.fmtRp(C.parseNum(v)) : fl && fl.type === 'list' ? String(v || '').split('\n').map((x) => x.trim()).filter(Boolean) : v); });
+    const nested = {}; Object.entries(a.fields || {}).forEach(([k, v]) => { const fl = t.fields.find((x) => x.key === k); setPath(nested, k, fl && fl.type === 'money' && v ? C.fmtRp(C.parseNum(v)) : fl && fl.type === 'list' ? String(v || '').split('\n').map((x) => x.trim()).filter(Boolean).map((ln) => (fl.cols ? fl.cols.reduce((o, c, i) => { o[c] = (ln.split('|')[i] || '').trim(); return o; }, {}) : ln)) : v); });
+    if (t.fields.some((f) => f.key === 'tutup_buku') && !nested.tutup_buku) { const y = String(a.tanggal || C.isoDate()).slice(0, 4); nested.tutup_buku = `tiga puluh satu Desember ${C.terbilang(+y)} (31-12-${y})`; }
     const ctx = C.buildContext({ akta: a, berkas: get(a.berkasId), kantor: kantor(), pihakByRole, fields: nested });
     const dA = C.parseIso(a.tanggal); if (dA) ctx.akta.tanggal_angka = `${C.pad(dA.getDate())}-${C.pad(dA.getMonth() + 1)}-${dA.getFullYear()}`;
     // isian per orang (mis. jumlah saham, jabatan) + perhitungan nilai saham
     const nominal = C.parseNum((a.fields || {}).nominal);
     let totSaham = 0;
+    const ribu = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const pct = (x) => { const r = Math.round(x * 100) / 100; return { t: String(r).replace('.', ','), h: Number.isInteger(r) ? C.terbilang(r) : C.terbilang(Math.floor(r)) + ' koma ' + String(r).split('.')[1].split('').map((d) => C.terbilang(+d)).join(' ') }; };
+    const withAttr = [];
     t.roles.forEach((r) => {
       if (!r.attrs || !ctx[r.key]) return;
       const ids = (a.map[r.key] || []).filter((id) => get(id));
       ctx[r.key] = ctx[r.key].map((pv, i) => {
         const at = Object.assign({}, ((a.attr || {})[r.key + ':' + ids[i]]) || {});
-        r.attrs.forEach((ad) => { if (ad.type === 'number' && at[ad.key]) { const n = C.parseNum(at[ad.key]); at[ad.key] = String(n); at[ad.key + '_huruf'] = C.terbilang(n); } });
+        r.attrs.forEach((ad) => { if (ad.type === 'number' && at[ad.key]) { const n = C.parseNum(at[ad.key]); at[ad.key] = ribu(n); at[ad.key + '_huruf'] = C.terbilang(n); at[ad.key + '_angka'] = n; } });
         if (at.saham) { const n = C.parseNum(at.saham); totSaham += n; if (nominal) { at.nilai_saham = C.fmtRp(n * nominal); at.nilai_saham_huruf = C.rupiahHuruf(n * nominal); } }
-        return Object.assign(pv, at);
+        const o = Object.assign(pv, at); withAttr.push(o); return o;
       });
     });
-    if (totSaham) { ctx.total_saham = String(totSaham); ctx.total_saham_huruf = C.terbilang(totSaham); if (nominal) { ctx.total_nilai = C.fmtRp(totSaham * nominal); ctx.total_nilai_huruf = C.rupiahHuruf(totSaham * nominal); } }
+    withAttr.forEach((o) => { if (o.saham_angka && totSaham) { const p = pct((o.saham_angka / totSaham) * 100); o.persen = p.t; o.persen_huruf = p.h; } });
+    if (totSaham) { ctx.total_saham = ribu(totSaham); ctx.total_saham_huruf = C.terbilang(totSaham); if (nominal) { ctx.total_nilai = C.fmtRp(totSaham * nominal); ctx.total_nilai_huruf = C.rupiahHuruf(totSaham * nominal); } }
+    const modal = C.parseNum((a.fields || {}).modal_dasar);
+    if (modal && nominal) { const l = Math.floor(modal / nominal); ctx.lembar_dasar = ribu(l); ctx.lembar_dasar_huruf = C.terbilang(l); }
+    if (modal && totSaham && nominal) { const p = pct((totSaham * nominal / modal) * 100); ctx.persen_disetor = p.t; ctx.persen_disetor_huruf = p.h; }
     // angka uang: _huruf dihitung dari nilai mentah
     Object.entries(a.fields || {}).forEach(([k, v]) => { const fl = t.fields.find((x) => x.key === k); if (fl && fl.type === 'money' && v) setPath(ctx, k + '_huruf', C.rupiahHuruf(C.parseNum(v))); });
     if (nomorToken) ctx.akta.nomor = '{{akta.nomor}}';
@@ -433,7 +441,8 @@ window.AppViews = function (A) {
     return { text, missing: [...missing].filter((m) => m !== 'akta.nomor' && !/_huruf$/.test(m)) };
   }
   const warnHtml = (missing, warns) => (missing.length || warns.length ? `<div class="warnbox" style="margin-bottom:10px">${missing.length ? `<b>${missing.length} isian masih kosong</b> (disorot kuning): ${missing.filter((m) => !/_huruf$/.test(m)).map(esc).join(', ')}<br>` : ''}${warns.length ? `<b>Periksa data pihak:</b><ul>${warns.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}</div>` : '<div class="okbox" style="margin-bottom:10px">Semua isian terisi dan data pihak konsisten.</div>');
-  const paperHtml = (text) => esc(text).split('\n').map((l) => (/^#\s/.test(l) ? `<span class="h">${l.slice(2)}</span>` : l)).join('\n').replace(/\[([\w.]+)\]/g, '<mark>[$1]</mark>');
+  const docOpts = () => { const k = kantor(); return { page: k.kertas || 'A4', left: k.marginKiri || 7, right: k.marginKanan || 0.75, font: k.hurufAkta || 'Courier New', size: k.ukuranHuruf || 12, spacing: k.spasi || '1.5', dash: k.garisAkhir !== 'tidak' }; };
+  const paperHtml = (text) => window.Docx.preview(text, docOpts()).html;
 
   function aktaEditor(a) {
     if (!a || a.deleted) { setTitle('Akta'); $('#view').innerHTML = '<div class="card empty">Akta tidak ditemukan.</div>'; return; }
@@ -487,7 +496,7 @@ window.AppViews = function (A) {
       const act = btn.dataset.act;
       if (act === 'manual') { const { t: tt, ctx } = aktaContext(a, true); a.teks = C.renderTemplate(tt.body, ctx); save(a); log('Edit manual draf', a.judul); rerender(); }
       if (act === 'reset') { if (confirm('Buang teks manual dan isi ulang dari data & template?')) { delete a.teks; save(a); rerender(); } }
-      if (act === 'docx') { const r = aktaText(a); download(window.Docx.build(r.text, { page: kantor().kertas || 'A4', left: kantor().marginKiri || 7, right: kantor().marginKanan || 1, font: kantor().hurufAkta }), `${a.nomor ? 'Akta ' + a.nomor.replace(/\//g, '-') : 'Draf'} - ${a.judul}.docx`.replace(/[\\/:*?"<>|]/g, '')); log('Unduh Word', a.judul); }
+      if (act === 'docx') { const r = aktaText(a); download(window.Docx.build(r.text, docOpts()), `${a.nomor ? 'Akta ' + a.nomor.replace(/\//g, '-') : 'Draf'} - ${a.judul}.docx`.replace(/[\\/:*?"<>|]/g, '')); log('Unduh Word', a.judul); }
       if (act === 'print') printAkta(a);
       if (act === 'ajukan') { if (missing.length && !confirm(`${missing.length} isian masih kosong. Tetap ajukan?`)) return; a.status = 'review'; delete a.catatanReview; save(a); const bb = get(a.berkasId); if (bb) { riwayat(bb, `Draf "${a.judul}" diajukan ke notaris`); if (stageIx(bb.tahap) < 3) bb.tahap = 'review'; save(bb); } log('Ajukan review', a.judul); rerender(); }
       if (act === 'kembali') { const c = prompt('Catatan untuk staf (apa yang perlu diperbaiki):'); if (c == null) return; a.status = 'draf'; a.catatanReview = c; save(a); log('Kembalikan draf', a.judul); rerender(); }
@@ -514,7 +523,8 @@ window.AppViews = function (A) {
   }
   function printAkta(a) {
     const r = aktaText(a); const w = window.open('', '_blank');
-    w.document.write(`<html><head><title>${esc(a.judul)}</title><style>@page{size:215mm 330mm;margin:25mm 20mm 25mm 40mm}body{font-family:"Times New Roman",serif;font-size:12pt;line-height:1.75;text-align:justify;white-space:pre-wrap}.h{display:block;text-align:center;font-weight:bold}mark{background:#ff0}</style></head><body>${paperHtml(r.text)}</body></html>`);
+    const o = docOpts();
+    w.document.write(`<html><head><title>${esc(a.judul)}</title><style>@page{size:${o.page === 'F4' ? '215mm 330mm' : 'A4'};margin:20mm ${o.right}cm 15mm ${o.left}cm}body{margin:0;font-family:"Courier New",Courier,monospace;font-size:${o.size}pt;line-height:${o.spacing};white-space:pre}mark{background:#ff0}</style></head><body>${paperHtml(r.text)}</body></html>`);
     w.document.close(); setTimeout(() => w.print(), 300); log('Cetak akta', a.judul);
   }
 

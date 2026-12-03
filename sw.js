@@ -1,6 +1,6 @@
 /* Service worker: aplikasi tetap terbuka tanpa internet.
    Termasuk pustaka pembaca dokumen di lib/ agar baca KTP jalan offline. */
-const CACHE = 'anotaris-v3';
+const CACHE = 'anotaris-v4';
 const RUNTIME = 'anotaris-lib-v1';
 const SHELL = ['./', 'index.html', 'style.css', 'core.js', 'templates.js', 'vault.js', 'sync.js', 'docx.js', 'ocr.js', 'app.js', 'cetak.js', 'keuangan.js', 'views.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'lib/tesseract.min.js', 'lib/worker.min.js', 'lib/tesseract-core-lstm.js', 'lib/tesseract-core-lstm.wasm', 'lib/ind.traineddata.gz', 'lib/jspdf.umd.min.js', 'assets/logo-ppat.png', 'assets/logo-notaris.png'];
 self.addEventListener('install', (e) => {

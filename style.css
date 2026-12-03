@@ -128,7 +128,7 @@ table.t{width:100%;border-collapse:collapse}
 .prog{height:4px;background:var(--line);border-radius:4px;overflow:hidden}.prog i{display:block;height:100%;background:var(--acc2);width:0;transition:width .2s}
 
 /* akta preview */
-.paper{background:#fff;border:1px solid var(--line);border-radius:6px;padding:36px 40px 36px 64px;font-family:"Times New Roman",Times,serif;font-size:14.5px;line-height:1.75;text-align:justify;white-space:pre-wrap;max-height:75vh;overflow:auto;box-shadow:var(--sh)}
+.paper{background:#fff;border:1px solid var(--line);border-radius:6px;padding:28px 18px 28px 22px;font-family:"Courier New",Courier,monospace;font-size:12.5px;line-height:1.5;white-space:pre;max-height:75vh;overflow:auto;box-shadow:var(--sh);color:#111}
 .paper .h{display:block;text-align:center;font-weight:700}
 .paper mark{background:#fff0a8;padding:0 2px;border-radius:2px}
 textarea.paperedit{width:100%;min-height:65vh;font-family:"Times New Roman",Times,serif;font-size:14.5px;line-height:1.7;padding:24px;border:1px solid var(--line);border-radius:6px}

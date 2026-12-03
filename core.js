@@ -164,9 +164,11 @@
   }
 
   /* ---------- Penyebutan pihak dalam akta ---------- */
-  const titleCase = (s) => String(s || '').toLowerCase().replace(/(^|[\s(/-])([a-z])/g, (m, a, b) => a + b.toUpperCase())
+  const titleCase = (s) => keepAcr(String(s || ''), (x) => x.toLowerCase().replace(/(^|[\s(/-])([a-z])/g, (m, a, b) => a + b.toUpperCase())
     .replace(/\b([IVXLivxl]{1,4})\b/g, (w) => (/^(i|v|x|ii|iii|iv|vi|vii|viii|ix|xi|xii)$/i.test(w) && w.length > 1 ? w.toUpperCase() : w))
-    .replace(/\b(\w*\d\w*)\b/g, (w) => w.toUpperCase());
+    .replace(/\b(\w*\d\w*)\b/g, (w) => w.toUpperCase()));
+  /* singkatan dalam kurung, mis. (PNS), (TNI), tetap huruf besar */
+  function keepAcr(src, fn) { const acr = src.match(/\(([A-Z]{2,5})\)/g) || []; let out = fn(src); acr.forEach((a) => { out = out.replace(new RegExp(a.replace(/[()]/g, '\\$&'), 'i'), a); }); return out; }
   function sebutan(p) {
     if (p.jenis === 'badan') return '';
     if (p.jk === 'P') return /BELUM/i.test(p.statusKawin || '') ? 'Nona' : 'Nyonya';
@@ -186,10 +188,10 @@
   function komparisi(p) {
     if (!p) return '';
     if (p.jenis === 'badan') {
-      return `${(p.nama || '').toUpperCase()}, berkedudukan di ${p.kedudukan || '-'}, yang anggaran dasarnya dimuat dalam akta tanggal ${fmtDateLong(p.aktaTgl) || '-'} Nomor ${p.aktaNo || '-'}, dibuat di hadapan ${p.aktaNotaris || '-'}, Notaris, yang telah mendapat pengesahan/persetujuan berdasarkan Keputusan Menteri Hukum Republik Indonesia Nomor ${p.skNo || '-'}`;
+      return `**${(p.nama || '').toUpperCase()}**, berkedudukan di ${p.kedudukan || '-'}, yang anggaran dasarnya dimuat dalam akta tanggal ${fmtDateLong(p.aktaTgl) || '-'} Nomor ${p.aktaNo || '-'}, dibuat di hadapan ${p.aktaNotaris || '-'}, Notaris, yang telah mendapat pengesahan/persetujuan berdasarkan Keputusan Menteri Hukum Republik Indonesia Nomor ${p.skNo || '-'}`;
     }
     const wn = p.kewarganegaraan === 'WNA' ? 'Warga Negara Asing' : 'Warga Negara Indonesia';
-    return `${sebutan(p)} ${(p.nama || '').toUpperCase()}, lahir di ${titleCase(p.tempatLahir || '-')}, pada tanggal ${tanggalLahirHuruf(p.tglLahir) || '-'}, ${wn}, ${titleCase(p.pekerjaan || '-')}, bertempat tinggal di ${alamatLengkap(p) || '-'}, pemegang Kartu Tanda Penduduk dengan Nomor Induk Kependudukan ${p.nik || '-'}`;
+    return `${sebutan(p)} **${(p.nama || '').toUpperCase()}**, lahir di ${titleCase(p.tempatLahir || '-')}, pada tanggal ${tanggalLahirHuruf(p.tglLahir) || '-'}, ${wn}, ${titleCase(p.pekerjaan || '-')}, bertempat tinggal di ${alamatLengkap(p) || '-'}, pemegang Kartu Tanda Penduduk dengan Nomor Induk Kependudukan ${p.nik || '-'}`;
   }
   function personVars(p, aktaTgl) {
     if (!p) return {};
@@ -259,7 +261,7 @@
       tanggal_huruf_saja: (() => { const d = parseIso(tgl); return d ? `${terbilang(d.getDate())} ${BULAN[d.getMonth()]} ${terbilang(d.getFullYear())}` : ''; })(),
       jam: (akta && akta.jam) || '', jam_huruf: jamHuruf(akta && akta.jam, (kantor && kantor.zona) || 'WIB'), judul: (akta && akta.judul) || '',
     };
-    ctx.notaris = { nama: (kantor && kantor.namaNotaris) || '', gelar: (kantor && kantor.gelar) || '', kedudukan: (kantor && kantor.kedudukan) || '', wilayah: (kantor && kantor.wilayah) || '', alamat: (kantor && kantor.alamat) || '' };
+    ctx.notaris = { nama: (kantor && kantor.namaNotaris) || '', gelar: (kantor && kantor.gelar) || '', kedudukan: (kantor && kantor.kedudukan) || '', wilayah: (kantor && kantor.wilayah) || '', wilayah_jabatan: (kantor && (kantor.wilayahNotaris || kantor.wilayah)) || '', gelar_singkat: (kantor && (kantor.gelarSingkat || (/sarjana hukum/i.test(kantor.gelar || '') ? 'S.H.' + (/kenotariatan/i.test(kantor.gelar || '') ? ', M.Kn.' : '') : kantor.gelar))) || '', alamat: (kantor && kantor.alamat) || '' };
     ctx.berkas = { nomor: (berkas && berkas.nomor) || '', judul: (berkas && berkas.judul) || '' };
     return ctx;
   }
@@ -314,7 +316,7 @@
     { id: 'kuasa', label: 'Kuasa Menjual', kategori: 'notaris', dok: ['ktp', 'kk', 'pasangan', 'sertifikat'], template: 'kuasa' },
     { id: 'sewa', label: 'Perjanjian Sewa Menyewa', kategori: 'notaris', dok: ['ktp', 'npwp', 'sertifikat', 'perjanjian'], template: 'sewa' },
     { id: 'cv', label: 'Pendirian CV', kategori: 'notaris', dok: ['ktp', 'npwp', 'namaBadan', 'modal', 'domisili'], ahu: true, template: 'cv' },
-    { id: 'pt', label: 'Pendirian PT', kategori: 'notaris', dok: ['ktp', 'npwp', 'namaBadan', 'modal', 'domisili'], ahu: true, template: 'sirkuler-pt' },
+    { id: 'pt', label: 'Pendirian PT', kategori: 'notaris', dok: ['ktp', 'npwp', 'namaBadan', 'modal', 'domisili'], ahu: true, template: 'pendirian-pt' },
     { id: 'perubahan', label: 'Perubahan Anggaran Dasar / Data', kategori: 'notaris', dok: ['ad', 'sk', 'ktp', 'npwp'], ahu: true },
     { id: 'waris', label: 'Keterangan Hak Waris / Wasiat', kategori: 'notaris', dok: ['ktp', 'kk', 'kematian', 'nikah'] },
     { id: 'legalisasi', label: 'Legalisasi / Waarmerking', kategori: 'notaris', dok: ['ktp', 'perjanjian'] },
