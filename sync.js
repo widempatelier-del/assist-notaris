@@ -174,6 +174,19 @@
     return JSON.parse(await (await api(`${D}/${fid}?alt=media`)).text());
   }
 
+  /* ---------- PDF dokumen (tidak terenkripsi, untuk dibuka langsung): Assist Notaris/Dokumen/<jenis>/<nama>.pdf ---------- */
+  async function putPdf(sub, name, blob) {
+    await getToken(true);
+    const root = await ensure(FOLDER_NAME, 'application/vnd.google-apps.folder', null, K.folder);
+    const docs = await ensure('Dokumen', 'application/vnd.google-apps.folder', root, 'wn_dok_dir');
+    const dir = await ensure(sub, 'application/vnd.google-apps.folder', docs, 'wn_dok_' + sub.replace(/\W+/g, '_'));
+    const q = `name='${name.replace(/'/g, "\\'")}' and '${dir}' in parents and trashed=false`;
+    const old = ((await j(`${D}?q=${encodeURIComponent(q)}&fields=files(id)&spaces=drive`)).files || [])[0];
+    const id = old ? old.id : (await j(`${D}?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, parents: [dir], mimeType: 'application/pdf' }) })).id;
+    await api(`${U}/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/pdf' }, body: blob });
+    return id;
+  }
+
   /* ---------- Berbagi folder kantor ke akun Google lain ---------- */
   async function rootFolder() { return ensure(FOLDER_NAME, 'application/vnd.google-apps.folder', null, K.folder); }
   async function listShares() {
@@ -205,5 +218,5 @@
   }
   const warmup = () => (isConnected() ? loadGsi().catch(() => {}) : Promise.resolve());
 
-  window.DriveSync = { listShares, share, unshare, whoami, K, clientId, isConnected, hasToken, lastSync, connect, disconnect, sync, fetchHeader, putAttachment, getAttachment, refreshToken, warmup, getToken };
+  window.DriveSync = { listShares, share, unshare, whoami, K, clientId, isConnected, hasToken, lastSync, connect, disconnect, sync, fetchHeader, putAttachment, getAttachment, putPdf, refreshToken, warmup, getToken };
 })();

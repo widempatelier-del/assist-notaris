@@ -234,7 +234,7 @@
     { id: 'pihak', label: 'Data Pihak', icon: '☺', perm: 'pihak' },
     { id: 'akta', label: 'Akta & Draf', icon: '✎', perm: 'akta' },
     { id: 'ppat', label: 'Tracking PPAT', icon: '⇄', perm: 'ppat.view' },
-    { id: 'keuangan', label: 'Keuangan', icon: '₨', perm: 'keuangan' },
+    { id: 'keuangan', label: 'Invoice & Kwitansi', icon: '₨', perm: 'keuangan' },
     { sep: 'Protokol' },
     { id: 'protokol', label: 'Repertorium & Klapper', icon: '☰', perm: 'protokol' },
     { id: 'template', label: 'Template Akta', icon: '❏', perm: 'akta' },

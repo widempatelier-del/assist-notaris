@@ -176,3 +176,17 @@ dialog.sheet::backdrop{background:rgba(15,42,37,.5)}
   .printhead{display:block!important}
 }
 .printhead{display:none;text-align:center;margin-bottom:12px}
+
+/* invoice & kwitansi */
+.fabk{position:fixed;right:22px;bottom:22px;width:56px;height:56px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:30px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.22);cursor:pointer;z-index:20}
+.fabk:hover{filter:brightness(1.08)}
+.card.click{cursor:pointer}.card.click:hover{border-color:var(--acc2)}
+#sheet .itemrow .in{margin:0}
+@media print{.fabk{display:none}}
+.kmenu{display:flex;flex-direction:column;gap:8px}
+#sheet .itemrow{padding:10px;margin-bottom:8px;box-shadow:none;display:flex;flex-direction:column;gap:6px}
+#sheet .itemrow textarea{resize:vertical;font-size:13px}
+.igrid{display:grid;grid-template-columns:70px 100px 1fr 140px;gap:8px;align-items:end}
+.igrid label{font-size:12px;color:var(--mute);display:flex;flex-direction:column;gap:3px;margin:0}
+.isub{display:flex;flex-direction:column;align-items:flex-end;font-size:12px;color:var(--mute);padding-bottom:8px}.isub b{font-size:14px;color:var(--ink)}
+@media(max-width:600px){.igrid{grid-template-columns:1fr 1fr}.isub{align-items:flex-start}}

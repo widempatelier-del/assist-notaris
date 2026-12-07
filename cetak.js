@@ -24,9 +24,9 @@
   function invoiceTotals(inv, payments) {
     const items = inv.items || [];
     const sum = (k) => items.filter((i) => (i.kelompok || 'jasa') === k).reduce((s, i) => s + (Number(i.qty) || 1) * (Number(i.harga) || 0), 0);
-    const jasa = sum('jasa'), titipan = sum('titipan'), total = jasa + titipan;
+    const jasaBruto = sum('jasa'), titipan = sum('titipan'), diskon = Math.min(Number(inv.diskon) || 0, jasaBruto), jasa = jasaBruto - diskon, total = jasa + titipan;
     const dibayar = (payments || []).filter((p) => !p.deleted && p.invoiceId === inv.id).reduce((s, p) => s + (Number(p.jumlah) || 0), 0);
-    return { jasa, titipan, total, dibayar, sisa: Math.max(0, total - dibayar), lunas: total > 0 && dibayar >= total };
+    return { jasaBruto, diskon, jasa, titipan, total, dibayar, sisa: Math.max(0, total - dibayar), lunas: total > 0 && dibayar >= total };
   }
 
   /* ---------- kop ---------- */
@@ -99,14 +99,21 @@
     doc.setFontSize(9);
     if (gaya === 'kiri') {
       const rows = [['Nomor', inv.nomor], ['Tanggal', C.fmtDateLong(inv.tanggal)], ['Kepada', inv.kepada]];
-      rows.forEach(([a, b], i) => { doc.text(a, 112, y + i * 5); doc.text(': ' + (b || ''), 148, y + i * 5); });
-      y += 18;
+      if (inv.alamat) rows.push(['Alamat', inv.alamat]);
+      if (inv.jatuhTempo) rows.push(['Jatuh tempo', C.fmtDateLong(inv.jatuhTempo)]);
+      let yy = y;
+      rows.forEach(([a, b]) => { const ls = doc.splitTextToSize(String(b || ''), R - 152); doc.text(a, 112, yy); doc.text(':', 148, yy); doc.text(ls, 150, yy); yy += ls.length * 5; });
+      y = Math.max(y + 18, yy + 3);
     } else {
       const al = String(kop.alamat || '').split('\n').filter(Boolean);
       al.forEach((t, i) => { doc.setFont('times', i === al.length - 1 ? 'italic' : 'normal'); doc.text(t, L, y + i * 4.6); });
       doc.setFont('times', 'normal');
-      [['Invoice', inv.nomor], ['Tanggal', tglSlash(inv.tanggal)], ['Kepada', inv.kepada]].forEach(([a, b], i) => { doc.text(a, 128, y + i * 4.6); doc.text(':', 143, y + i * 4.6); doc.text(String(b || ''), 147, y + i * 4.6); });
-      y += Math.max(al.length, 3) * 4.6 + 4;
+      const rows = [['Invoice', inv.nomor], ['Tanggal', tglSlash(inv.tanggal)], ['Kepada', inv.kepada]];
+      if (inv.alamat) rows.push(['Alamat', inv.alamat]);
+      if (inv.jatuhTempo) rows.push(['Jatuh tempo', tglSlash(inv.jatuhTempo)]);
+      let yy = y;
+      rows.forEach(([a, b]) => { const ls = doc.splitTextToSize(String(b || ''), R - 147); doc.text(a, 125, yy); doc.text(':', 143.5, yy); doc.text(ls, 147, yy); yy += ls.length * 4.6; });
+      y = Math.max(y + al.length * 4.6, yy) + 4;
     }
     // tabel
     const X = { no: L, desk: L + 9, price: L + 103, amt: L + 133, rp: L + 135 };
@@ -120,7 +127,8 @@
       doc.setFont('helvetica', 'normal'); return yy + h;
     };
     const row = (yy, no, desk, price, amount, opts = {}) => {
-      const lines = doc.splitTextToSize(String(desk || ''), X.price - X.desk - 2);
+      let lines = doc.splitTextToSize(String(desk || ''), X.price - X.desk - 2);
+      if (opts.rincian) String(opts.rincian).split('\n').map((l) => l.trim()).filter(Boolean).forEach((l) => { lines = lines.concat(doc.splitTextToSize('- ' + l, X.price - X.desk - 5).map((t, i) => (i ? '  ' : '') + t)); });
       const h = Math.max(5.2, lines.length * 4.2 + 1.2);
       if (yy + h > 255) { doc.addPage(); yy = 20; yy = head(yy); }
       [L, X.desk, X.price, X.amt, R].forEach((x) => doc.line(x, yy, x, yy + h));
@@ -148,11 +156,13 @@
       if (lb && (gi > 0 || groups.length > 1)) y = row(y, '', lb, '', '');
       items.forEach((it, i) => {
         const q = Number(it.qty) || 1, h = Number(it.harga) || 0;
-        const price = gaya === 'kiri' && q === 1 ? '' : (q > 1 ? `${q} x ${C.fmtRp(h).replace('Rp ', '')}` : C.fmtRp(h).replace('Rp ', ''));
-        y = row(y, i + 1, it.desk, price, rp(q * h));
+        const sat = it.satuan ? ' ' + it.satuan : '';
+        const price = gaya === 'kiri' && q === 1 && !sat ? '' : (q > 1 || sat ? `${String(q).replace(".", ",")}${sat} x ${C.fmtRp(h).replace('Rp ', '')}` : C.fmtRp(h).replace('Rp ', ''));
+        y = row(y, i + 1, it.desk, price, rp(q * h), { rincian: it.rincian });
       });
-      if (groups.length > 1) y = sumRow(y, 'SUB TOTAL', rp(k === 'jasa' ? t.jasa : t.titipan), true);
+      if (groups.length > 1) y = sumRow(y, 'SUB TOTAL', rp(k === 'jasa' ? t.jasaBruto : t.titipan), true);
     });
+    if (t.diskon) y = sumRow(y, 'DISKON', '- ' + rp(t.diskon));
     if (gaya === 'kiri') {
       doc.setLineWidth(0.6); doc.rect(L, y + 1, R - L, 6.5); doc.line(X.amt, y + 1, X.amt, y + 7.5); doc.setLineWidth(0.2);
       doc.setFont('helvetica', 'bold'); doc.text('TOTAL', (L + X.amt) / 2, y + 5.6, { align: 'center' }); doc.text('Rp', X.rp, y + 5.6); doc.text(rp(t.total), R - 1.5, y + 5.6, { align: 'right' });
