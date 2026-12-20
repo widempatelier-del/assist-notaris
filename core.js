@@ -312,6 +312,9 @@
     { id: 'hibah', label: 'Akta Hibah (PPAT)', kategori: 'ppat', dok: ['ktp', 'kk', 'npwp', 'pasangan', 'sertifikat', 'pbb'], ppat: true },
     { id: 'aphb', label: 'Akta Pembagian Hak Bersama (PPAT)', kategori: 'ppat', dok: ['ktp', 'kk', 'npwp', 'waris', 'kematian', 'sertifikat', 'pbb'], ppat: true },
     { id: 'apht', label: 'APHT / SKMHT (PPAT)', kategori: 'ppat', dok: ['ktp', 'kk', 'npwp', 'pasangan', 'sertifikat', 'pbb'], ppat: true },
+    { id: 'tukar', label: 'Akta Tukar Menukar (PPAT)', kategori: 'ppat', dok: ['ktp', 'kk', 'npwp', 'pasangan', 'sertifikat', 'pbb'], ppat: true },
+    { id: 'inbreng', label: 'Akta Pemasukan ke dalam Perusahaan (PPAT)', kategori: 'ppat', dok: ['ktp', 'npwp', 'ad', 'sk', 'sertifikat', 'pbb'], ppat: true },
+    { id: 'hgbhm', label: 'Pemberian HGB / Hak Pakai atas Tanah Hak Milik (PPAT)', kategori: 'ppat', dok: ['ktp', 'kk', 'npwp', 'sertifikat', 'pbb', 'perjanjian'], ppat: true },
     { id: 'ppjb', label: 'Perjanjian Pengikatan Jual Beli', kategori: 'notaris', dok: ['ktp', 'kk', 'npwp', 'nikah', 'pasangan', 'sertifikat', 'pbb'], template: 'ppjb' },
     { id: 'kuasa', label: 'Kuasa Menjual', kategori: 'notaris', dok: ['ktp', 'kk', 'pasangan', 'sertifikat'], template: 'kuasa' },
     { id: 'sewa', label: 'Perjanjian Sewa Menyewa', kategori: 'notaris', dok: ['ktp', 'npwp', 'sertifikat', 'perjanjian'], template: 'sewa' },
@@ -319,6 +322,7 @@
     { id: 'pt', label: 'Pendirian PT', kategori: 'notaris', dok: ['ktp', 'npwp', 'namaBadan', 'modal', 'domisili'], ahu: true, template: 'pendirian-pt' },
     { id: 'perubahan', label: 'Perubahan Anggaran Dasar / Data', kategori: 'notaris', dok: ['ad', 'sk', 'ktp', 'npwp'], ahu: true },
     { id: 'waris', label: 'Keterangan Hak Waris / Wasiat', kategori: 'notaris', dok: ['ktp', 'kk', 'kematian', 'nikah'] },
+    { id: 'fidusia', label: 'Akta Jaminan Fidusia', kategori: 'notaris', dok: ['ktp', 'npwp', 'perjanjian'] },
     { id: 'legalisasi', label: 'Legalisasi / Waarmerking', kategori: 'notaris', dok: ['ktp', 'perjanjian'] },
     { id: 'lain', label: 'Akta lainnya', kategori: 'notaris', dok: ['ktp', 'perjanjian'] },
   ];

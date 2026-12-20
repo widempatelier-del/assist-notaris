@@ -11,6 +11,9 @@
 - **Tarif layanan** (Pengaturan → Tarif layanan): harga otomatis terisi di invoice.
 - **Format untuk Claude:** menu baru untuk mengunggah contoh format ke Drive `Assist Notaris/08_FORMAT_CLAUDE/<jenis>` (tidak dienkripsi), lalu minta Claude membacanya.
 - Nomor akta notaris kembali ke 1 setiap bulan (dikonfirmasi notaris).
+- **Pekerjaan baru** dimulai dengan memilih **Pekerjaan Notaris** atau **Pekerjaan PPAT**; daftar layanan menyesuaikan (PPAT: AJB, hibah, APHB, APHT/SKMHT, tukar menukar, inbreng, HGB/HP atas HM).
+- **Dokumen persyaratan** per layanan diatur di Pengaturan → Dokumen persyaratan. Di tiap pekerjaan, siapa pun yang punya akses bisa mengunggah sendiri (foto HP/PDF/Word), item otomatis tercentang, dan item bisa ditambah/dihapus.
+- **Sinkron otomatis**: perubahan dikirim ke Drive 2–3 detik setelah disimpan; perangkat lain memeriksa pembaruan setiap 15 detik dan saat aplikasi dibuka/kembali online. Tombol **⟳ Sinkronkan** di kiri bawah memaksa sinkron saat itu juga.
 
 ## Pindah Drive kantor ke databasenotarislina@gmail.com
 1. Unduh cadangan: Pengaturan → Keamanan & cadangan → **Unduh cadangan (.anx)**.

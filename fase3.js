@@ -97,5 +97,31 @@ window.AppFase3 = function (A) {
     draw();
   }
 
-  A.F3 = { tarifSettings, tarifHarga, tarifNames };
+
+  /* ================= DOKUMEN PERSYARATAN PER LAYANAN ================= */
+  function dokSettings(v) {
+    const box = $('#dokBox', v); if (!box) return;
+    const rec = get('dokcfg') || { id: 'dokcfg', type: 'dokcfg', custom: {}, per: {} };
+    rec.custom = rec.custom || {}; rec.per = rec.per || {};
+    let cur = box.dataset.l || C.LAYANAN[0].id;
+    const draw = () => {
+      Object.assign(C.DOK, rec.custom);
+      const l = C.layanan(cur), list = rec.per[cur] || l.dok.slice();
+      const keys = Object.keys(C.DOK);
+      box.innerHTML = `<div class="card" style="max-width:820px"><h3>Dokumen persyaratan</h3>
+        <p class="small muted">Atur dokumen yang harus dikumpulkan untuk setiap jenis layanan. Daftar ini dipakai otomatis saat membuat pekerjaan baru. Pekerjaan yang sudah ada tidak berubah; di sana item bisa ditambah atau dihapus langsung di tab Dokumen.</p>
+        ${field('l', 'Jenis layanan', cur, { type: 'select', options: C.LAYANAN.map((x) => [x.id, (x.kategori === 'ppat' ? 'PPAT · ' : 'Notaris · ') + x.label.replace(' (PPAT)', '')]) })}
+        <table class="t">${keys.map((k) => `<tr><td style="width:32px"><input type="checkbox" data-k="${k}" ${list.includes(k) ? 'checked' : ''}></td><td>${esc(C.DOK[k])}${rec.custom[k] ? ' <span class="b">tambahan</span>' : ''}</td></tr>`).join('')}</table>
+        <div class="row" style="margin-top:10px"><input class="in" id="newDok" placeholder="Nama dokumen baru, mis. Surat roya dari bank" style="flex:1;min-width:200px"><button class="btn" id="addDok">+ Tambah</button></div>
+        <div class="row" style="margin-top:10px"><button class="btn ghost" id="resetDok">Kembalikan bawaan</button><span class="sp"></span><button class="btn pri" id="saveDok">Simpan untuk ${esc(l.label.replace(' (PPAT)', ''))}</button></div></div>`;
+      const read = () => $$('[data-k]', box).filter((x) => x.checked).map((x) => x.dataset.k);
+      $('[name=l]', box).onchange = (e) => { cur = box.dataset.l = e.target.value; draw(); };
+      $('#addDok', box).onclick = () => { const t = $('#newDok', box).value.trim(); if (!t) return; const sel = read(); const k = 'c' + C.uid().slice(-6); rec.custom[k] = t; rec.per[cur] = sel.concat([k]); draw(); };
+      $('#resetDok', box).onclick = () => { delete rec.per[cur]; draw(); };
+      $('#saveDok', box).onclick = () => { rec.per[cur] = read(); save(rec); log('Ubah dokumen persyaratan', l.label); toast('Tersimpan'); };
+    };
+    draw();
+  }
+
+  A.F3 = { tarifSettings, tarifHarga, tarifNames, dokSettings };
 };

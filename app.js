@@ -304,7 +304,9 @@
   window.addEventListener('online', () => scheduleSync(500));
   window.addEventListener('offline', updateSyncUi);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleSync(800); });
-  setInterval(() => { if (!document.hidden && S.user) { updateSyncUi(); scheduleSync(10); } }, 60000);
+  setInterval(() => { if (!document.hidden && S.user) { updateSyncUi(); scheduleSync(10); } }, 15000);
+  window.addEventListener('online', () => { if (S.user) scheduleSync(500); });
+  window.addEventListener('focus', () => { if (S.user) scheduleSync(500); });
 
   /* ================= LAMPIRAN ================= */
   async function addAttachment(file, link) {
@@ -375,7 +377,7 @@
   Views.pengaturan = function (tab) {
     const isN = S.user.peran === 'notaris';
     tab = tab || (isN ? 'kantor' : 'akun');
-    const tabs = [['akun', 'Akun saya'], ...(isN ? [['kantor', 'Profil kantor'], ['kop', 'Kop & dokumen']] : []), ...(can('users') ? [['pengguna', 'Pengguna & peran']] : []), ...(can('tarif') ? [['tarif', 'Tarif layanan']] : []), ['sinkron', 'Sinkron Drive'], ...(isN ? [['keamanan', 'Keamanan & cadangan'], ['log', 'Log audit']] : [])];
+    const tabs = [['akun', 'Akun saya'], ...(isN ? [['kantor', 'Profil kantor'], ['kop', 'Kop & dokumen']] : []), ...(can('users') ? [['pengguna', 'Pengguna & peran']] : []), ...(can('tarif') ? [['tarif', 'Tarif layanan']] : []), ...(can('berkas.create') ? [['dokumen', 'Dokumen persyaratan']] : []), ['sinkron', 'Sinkron Drive'], ...(isN ? [['keamanan', 'Keamanan & cadangan'], ['log', 'Log audit']] : [])];
     if (!tabs.some(([t]) => t === tab)) tab = tabs[0][0];
     setTitle('Pengaturan');
     const k = kantor();
@@ -411,6 +413,7 @@
       <div class="card"><h3>Cadangan</h3><p class="small muted">File cadangan berisi seluruh data + lampiran, terenkripsi dengan kunci kantor. Simpan juga di flashdisk/hard disk kantor secara berkala.</p><div class="row"><button class="btn pri" data-act="bExp">Unduh cadangan (.anx)</button><button class="btn" data-act="bImp">Gabungkan dari cadangan</button></div>
       <hr><h3>Perangkat ini</h3><label class="check"><input type="checkbox" id="askpw" ${LS.getItem('wn_askpw') === '1' ? 'checked' : ''}> Selalu minta kata sandi kantor saat aplikasi dibuka</label></div></div>`;
     if (tab === 'tarif') body = '<div id="tarifBox"></div>';
+    if (tab === 'dokumen') body = '<div id="dokBox"></div>';
     if (tab === 'log') {
       const logs = all('log').sort((a, b) => b.at - a.at).slice(0, 300);
       body = `<div class="card"><h3>Log audit <span class="muted small">(300 terakhir)</span></h3><div class="tw"><table class="t"><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th></tr>${logs.map((l) => `<tr><td class="nowrap small">${new Date(l.at).toLocaleString('id-ID')}</td><td>${esc(userName(l.by))}</td><td>${esc(l.aksi)} ${l.ref ? `<span class="muted">· ${esc(l.ref)}</span>` : ''}</td></tr>`).join('')}</table></div></div>`;
@@ -419,6 +422,7 @@
     const v = $('#view');
     if (tab === 'kop' && A2().KU) A2().KU.kopSettings(v);
     if (tab === 'tarif' && A2().F3) A2().F3.tarifSettings(v);
+    if (tab === 'dokumen' && A2().F3) A2().F3.dokSettings(v);
     const sb = $('#shareBox', v);
     if (sb) (async () => {
       try {
