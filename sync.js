@@ -97,11 +97,16 @@
     [K.folder, K.file, K.ver, K.att].forEach((k) => LS.removeItem(k));
     // hanya mencari (tidak membuat) — folder bisa milik akun lain yang membagikannya
     const q1 = `name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
-    const folders = (await j(`${D}?q=${encodeURIComponent(q1)}&orderBy=createdTime&fields=files(id)&spaces=drive&includeItemsFromAllDrives=true&supportsAllDrives=true`)).files || [];
+    const folders = (await j(`${D}?q=${encodeURIComponent(q1)}&fields=files(id,owners(emailAddress))&spaces=drive&includeItemsFromAllDrives=true&supportsAllDrives=true`)).files || [];
+    // bila akun ini bisa membuka beberapa folder kantor (mis. kantor lama + kantor baru), pakai data yang paling baru diperbarui
+    const cand = [];
     for (const f of folders) {
       const q2 = `name='${FILE_NAME}' and '${f.id}' in parents and trashed=false`;
-      const file = ((await j(`${D}?q=${encodeURIComponent(q2)}&orderBy=createdTime&fields=files(id)&spaces=drive`)).files || [])[0];
-      if (!file) continue;
+      const file = ((await j(`${D}?q=${encodeURIComponent(q2)}&orderBy=modifiedTime desc&fields=files(id,modifiedTime)&spaces=drive`)).files || [])[0];
+      if (file) cand.push({ f, file });
+    }
+    cand.sort((a, b) => String(b.file.modifiedTime).localeCompare(String(a.file.modifiedTime)));
+    for (const { f, file } of cand) {
       const remote = await download(file.id);
       if (remote && remote.header) { LS.setItem(K.folder, f.id); LS.setItem(K.file, file.id); return remote.header; }
     }
