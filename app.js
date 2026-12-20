@@ -296,7 +296,18 @@
     ch.forEach((c) => { const b = get(c.id); if (!b) return; b.nomor = c.nomor; (b.riwayat = b.riwayat || []).push({ at: Date.now(), by: S.user ? S.user.id : '', teks: `Nomor diganti ${c.dari} → ${c.nomor} (nomor ganda dari perangkat lain)` }); save(b, { quiet: true }); });
     if (ch.length) { toast(`${ch.length} nomor pekerjaan ganda diperbaiki otomatis`); scheduleSync(1500); }
   }
+  /* Token Google berlaku ±1 jam. Setelah habis, sinkron otomatis berhenti sampai ada ketukan pengguna
+     (browser hanya mengizinkan jendela login Google dari ketukan). Ketukan pertama di mana saja menyambung lagi. */
+  const needsLogin = () => DS.isConnected() && (!DS.hasToken() || /login/i.test(syncErr));
+  let reauthBusy = false;
+  async function reauth() {
+    if (reauthBusy || !S.user) return; reauthBusy = true;
+    try { await DS.getToken(true); syncErr = ''; await runSync(false); } catch (e) { syncErr = e.message; } finally { reauthBusy = false; updateSyncUi(); }
+  }
+  document.addEventListener('pointerdown', () => { if (S.user && needsLogin()) reauth(); }, true);
   function updateSyncUi() {
+    const bn = $('#syncBanner');
+    if (bn) { const show = S.user && needsLogin(); bn.style.display = show ? '' : 'none'; if (show) { bn.innerHTML = '<b>Sinkron otomatis berhenti</b> — sesi Google sudah berakhir (berlaku ±1 jam). <u>Ketuk di sini</u> untuk menyambung lagi; data terbaru dari perangkat lain akan langsung masuk.'; bn.onclick = reauth; } }
     const b = $('#syncBtn'); if (!b) return;
     b.className = 'sync ' + (syncing ? 'busy' : syncErr ? 'err' : DS.isConnected() ? 'ok' : '');
     $('#syncText').textContent = !DS.isConnected() ? 'Drive belum terhubung' : syncing ? 'Menyinkronkan…' : syncErr ? (/login/i.test(syncErr) ? 'Ketuk untuk sinkron' : 'Gagal: ' + syncErr.slice(0, 28)) : !navigator.onLine ? 'Offline · tersimpan lokal' : 'Tersinkron ' + (DS.lastSync() ? ago(DS.lastSync()) : '');
