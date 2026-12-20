@@ -34,7 +34,8 @@ window.AppKeuangan = function (A, H) {
     pt: { info: '', items: [['Biaya Akta Pendirian PT', 'jasa'], ['Pengesahan Kemenkum (AHU)', 'jasa'], ['NIB / OSS', 'jasa'], ['NPWP Badan', 'jasa']] },
     cv: { info: '', items: [['Biaya Akta Pendirian CV', 'jasa'], ['Pendaftaran SABU (AHU)', 'jasa'], ['NIB / OSS', 'jasa'], ['NPWP Badan', 'jasa']] },
   };
-  const presetItems = (b) => { const p = (b && PRESET[b.layanan]) || { info: '', items: [] }; return { info: p.info, items: p.items.map(([desk, kelompok]) => ({ desk, kelompok, qty: 1, harga: '' })) }; };
+  const tarif = (desk) => (A.F3 ? A.F3.tarifHarga(desk) : '');
+  const presetItems = (b) => { const p = (b && PRESET[b.layanan]) || { info: '', items: [] }; return { info: p.info, items: p.items.map(([desk, kelompok]) => ({ desk, kelompok, qty: 1, harga: kelompok === 'jasa' ? tarif(desk) : '' })) }; };
   const klien = (b) => {
     if (!b) return '';
     const ps = (b.pihak || []).map((bp) => get(bp.pihakId)).filter(Boolean);
@@ -100,7 +101,7 @@ window.AppKeuangan = function (A, H) {
         <p class="small muted" style="font-style:italic">${esc((C.rupiahHuruf(t.total) + '').replace(/^./, (c) => c.toUpperCase()))}</p>
         ${ps.length ? `<h3 style="font-size:14px;margin-top:12px">Pembayaran</h3><table class="t small">${ps.map((p) => `<tr class="click" data-open="${p.id}"><td>${C.fmtDate(p.tanggal)}</td><td class="mono">${esc(p.nomor)}</td><td>${esc(p.metode || '')}</td><td class="right">${C.fmtRp(p.jumlah)}</td></tr>`).join('')}</table>` : ''}
         ${ss.length ? `<h3 style="font-size:14px;margin-top:12px">Setoran titipan</h3><table class="t small">${ss.map((s) => `<tr><td>${C.fmtDate(s.tanggal)}</td><td>${esc(s.tujuan)}</td><td class="mono">${esc(s.bukti || '-')}</td><td class="right">${C.fmtRp(s.jumlah)}</td>${H.isN() ? `<td class="right"><button class="btn sm ghost" data-delsetor="${s.id}">✕</button></td>` : ''}</tr>`).join('')}</table>` : ''}`;
-      aksi = `${!t.lunas ? '<button class="btn ok" data-a="bayar">Catat pembayaran → kwitansi</button>' : ''}${t.titipan && titipanDiterima(r) > setorOf(r) ? '<button class="btn" data-a="setor">Catat setor pajak</button>' : ''}`;
+      aksi = `${!t.lunas && can('pay.record') ? '<button class="btn ok" data-a="bayar">Catat pembayaran → kwitansi</button>' : ''}${t.titipan && titipanDiterima(r) > setorOf(r) && can('fin.report') ? '<button class="btn" data-a="setor">Catat setor pajak</button>' : ''}`;
     } else if (r.type === 'bayar') {
       const inv = r.invoiceId ? get(r.invoiceId) : null;
       body = `<table class="t">${kv('Sudah terima dari', `<b>${esc(r.dari)}</b>`)}${kv('Jumlah', `<b style="font-size:17px">${C.fmtRp(r.jumlah)}</b>`)}${kv('Tanggal', C.fmtDate(r.tanggal))}${kv('Untuk pembayaran', esc(r.untuk || '-'))}${kv('Cara bayar', esc(r.metode || '-'))}
@@ -110,10 +111,10 @@ window.AppKeuangan = function (A, H) {
       body = `<table class="t">${kv(r.arah === 'serah' ? 'Diserahkan kepada' : 'Diterima dari', `<b>${esc(r.pihak)}</b>`)}${kv('Jenis', r.arah === 'serah' ? 'Kantor menyerahkan dokumen' : 'Kantor menerima dokumen')}${kv('Tanggal', C.fmtDate(r.tanggal))}${kv('Petugas', esc(r.petugas || '-'))}${b ? kv('Berkas', `<a href="#/berkas/${b.id}/keuangan" data-close>${esc(bLabel(b))}</a>`) : ''}${kv('Kop', KOP_LABEL[r.kop])}</table>
         <table class="t small" style="margin-top:8px"><tr><th>Dokumen</th><th>Jml</th><th>Ket.</th></tr>${(r.items || []).map((it) => `<tr><td>${esc(it.nama)}</td><td>${esc(it.jumlah)}</td><td>${esc(it.ket)}</td></tr>`).join('')}</table>`;
     }
-    const boleh = r.type === 'tandaterima' || canKeu();
+    const boleh = r.type === 'tandaterima' || can('inv.edit');
     openSheet(`${NAMA[r.type]} ${r.nomor}`, `${body}
       <div class="row" style="margin-top:14px"><button class="btn pri" data-pdf="dl">Unduh PDF</button>${share ? '<button class="btn" data-pdf="share">Bagikan</button>' : ''}${DS && DS.isConnected() ? '<button class="btn" data-pdf="drive">Simpan ke Drive</button>' : ''}</div>
-      ${aksi && boleh ? `<div class="row" style="margin-top:8px">${aksi}</div>` : ''}
+      ${aksi ? `<div class="row" style="margin-top:8px">${aksi}</div>` : ''}
       ${r.driveSaved ? `<p class="small muted">Tersimpan di Drive ${new Date(r.driveSaved).toLocaleString('id-ID')}</p>` : ''}`,
       `${boleh && (r.type === 'tandaterima' || H.isN()) ? '<button class="btn danger" data-a="hapus" style="margin-right:auto">Hapus</button>' : ''}${boleh ? '<button class="btn" data-a="ubah">Ubah</button>' : ''}<button class="btn" data-close>Tutup</button>`, (sh) => {
         $$('[data-pdf]', sh).forEach((btn) => (btn.onclick = () => pdfAction(btn.dataset.pdf, r, btn)));
@@ -136,7 +137,7 @@ window.AppKeuangan = function (A, H) {
 
   /* ================= FORMULIR INVOICE ================= */
   const itemCard = (it, i) => `<div class="card itemrow" data-i="${i}">
-    <div class="row"><b class="small muted" style="width:18px">${i + 1}.</b><input class="in" data-f="desk" value="${esc(it.desk || '')}" placeholder="Uraian, mis. Biaya AJB" style="flex:1;min-width:180px">
+    <div class="row"><b class="small muted" style="width:18px">${i + 1}.</b><input class="in" data-f="desk" list="tarifList" value="${esc(it.desk || '')}" placeholder="Uraian, mis. Biaya AJB" style="flex:1;min-width:180px">
       <select class="in" data-f="kelompok" style="width:auto"><option value="jasa" ${it.kelompok !== 'titipan' ? 'selected' : ''}>Biaya jasa</option><option value="titipan" ${it.kelompok === 'titipan' ? 'selected' : ''}>Titipan pajak/instansi</option></select>
       <button type="button" class="btn sm ghost" data-del="${i}" title="Hapus item">✕</button></div>
     <textarea class="in" data-f="rincian" rows="${it.rincian ? String(it.rincian).split('\n').length : 1}" placeholder="Rincian (opsional, satu per baris — tampil di bawah uraian)">${esc(it.rincian || '')}</textarea>
@@ -146,7 +147,7 @@ window.AppKeuangan = function (A, H) {
       <div class="isub"><span>Jumlah</span><b data-sub>${C.fmtRp(dec(it.qty) * (Number(it.harga) || 0))}</b></div></div></div>`;
 
   function invoiceForm(inv, pre = {}) {
-    if (!canKeu()) return toast('Hanya bagian keuangan / notaris');
+    if (!can(inv ? 'inv.edit' : 'inv.create')) return toast('Anda tidak punya izin ' + (inv ? 'mengubah' : 'membuat') + ' invoice');
     const isNew = !inv;
     let d;
     if (isNew) {
@@ -175,6 +176,8 @@ window.AppKeuangan = function (A, H) {
         const total = () => { read(); const t = K.invoiceTotals({ items, diskon: C.parseNum(f.diskon.value) }, []); $('#tot', sh).textContent = C.fmtRp(t.total); $('#terb', sh).textContent = t.total ? (C.rupiahHuruf(t.total) + '').replace(/^./, (c) => c.toUpperCase()) : ''; };
         draw(); total();
         f.addEventListener('input', total);
+        if (!document.getElementById('tarifList') && A.F3) { const dl = document.createElement('datalist'); dl.id = 'tarifList'; dl.innerHTML = A.F3.tarifNames().map((n) => `<option value="${esc(n)}">`).join(''); document.body.appendChild(dl); }
+        box.addEventListener('change', (e) => { const el = e.target; if (!el.matches('[data-f=desk]')) return; const row = el.closest('.itemrow'), h = row.querySelector('[data-f=harga]'); const t = tarif(el.value); if (t && !C.parseNum(h.value)) { h.value = rpIn(t); total(); } });
         box.onclick = (e) => { const x = e.target.closest('[data-del]'); if (!x) return; read(); items.splice(+x.dataset.del, 1); if (!items.length) items.push({ desk: '', kelompok: 'jasa', qty: 1, harga: '' }); draw(); total(); };
         $('#addRow', sh).onclick = () => { read(); items.push({ desk: '', kelompok: 'jasa', qty: 1, harga: '' }); draw(); total(); $$('[data-f=desk]', box).pop().focus(); };
         const refreshNo = nomorField(sh, f, 'invoice', inv);
@@ -208,7 +211,7 @@ window.AppKeuangan = function (A, H) {
 
   /* ================= FORMULIR KWITANSI (pembayaran) ================= */
   function payForm(pay, pre = {}) {
-    if (!canKeu()) return toast('Hanya bagian keuangan / notaris');
+    if (!can(pay ? 'inv.edit' : 'pay.record')) return toast('Anda tidak punya izin ' + (pay ? 'mengubah kwitansi' : 'mencatat pembayaran'));
     const isNew = !pay;
     const invs = all('invoice').filter((i) => !tot(i).lunas || (pay && pay.invoiceId === i.id) || pre.invoiceId === i.id).sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)));
     const fromInv = (inv) => { const t = tot(inv), b = inv.berkasId ? get(inv.berkasId) : null; return { invoiceId: inv.id, berkasId: inv.berkasId || '', kop: inv.kop, jumlah: t.sisa, dari: inv.kepada, untuk: `Pembayaran ${b ? b.judul : 'jasa'} (Invoice No. ${inv.nomor})` }; };
@@ -317,7 +320,7 @@ window.AppKeuangan = function (A, H) {
 
   /* ---------- menu "+ Buat" ---------- */
   function newMenu(pre = {}) {
-    const opsi = (canKeu() ? [['invoice', '▤', 'Invoice', 'Tagihan dengan rincian biaya jasa & titipan pajak'], ['bayar', '✓', 'Kwitansi', 'Bukti terima uang (dari invoice atau langsung)']] : []).concat([['tandaterima', '⇄', 'Tanda terima', 'Serah / terima dokumen klien']]);
+    const opsi = (can('inv.create') ? [['invoice', '▤', 'Invoice', 'Tagihan dengan rincian biaya jasa & titipan pajak']] : []).concat(can('pay.record') ? [['bayar', '✓', 'Kwitansi', 'Bukti terima uang (dari invoice atau langsung)']] : []).concat([['tandaterima', '⇄', 'Tanda terima', 'Serah / terima dokumen klien']]);
     openSheet('Buat dokumen', `<div class="kmenu">${opsi.map(([k, i, t, s]) => `<button class="card click" data-new="${k}" style="display:flex;gap:12px;align-items:center;text-align:left;width:100%;border:1px solid var(--line);cursor:pointer"><span style="font-size:22px;width:28px;text-align:center;color:var(--acc)">${i}</span><span><b>${t}</b><br><span class="small muted">${s}</span></span></button>`).join('')}</div>`, '', (sh) => {
       $$('[data-new]', sh).forEach((b) => (b.onclick = () => openNew(b.dataset.new, pre)));
     });
@@ -330,10 +333,10 @@ window.AppKeuangan = function (A, H) {
     const ps = pays().filter((p) => p.berkasId === b.id).sort((a, c) => String(c.tanggal).localeCompare(String(a.tanggal)));
     const tts = all('tandaterima').filter((t) => t.berkasId === b.id).sort((a, c) => String(c.tanggal).localeCompare(String(a.tanggal)));
     const sum = invs.reduce((a, i) => { const t = tot(i); a.total += t.total; a.dibayar += t.dibayar; a.sisa += t.sisa; a.tit += titipanDiterima(i) - setorOf(i); return a; }, { total: 0, dibayar: 0, sisa: 0, tit: 0 });
-    return `${canKeu() ? `<div class="grid g4" style="margin-bottom:14px"><div class="card kpi"><span>Total tagihan</span><b style="font-size:20px">${C.fmtRp(sum.total)}</b></div><div class="card kpi"><span>Sudah dibayar</span><b style="font-size:20px">${C.fmtRp(sum.dibayar)}</b></div><div class="card kpi ${sum.sisa ? 'bad' : ''}"><span>Sisa tagihan</span><b style="font-size:20px">${C.fmtRp(sum.sisa)}</b></div><div class="card kpi ${sum.tit > 0 ? 'warn' : ''}"><span>Titipan pajak belum disetor</span><b style="font-size:20px">${C.fmtRp(sum.tit)}</b></div></div>
-      <div class="card" style="margin-bottom:14px"><h3>Invoice<span class="sp"></span><button class="btn sm pri" data-ku="new" data-k="invoice">+ Invoice</button></h3>
-      ${invs.length ? `<div class="tw"><table class="t"><tr><th>Nomor</th><th>Tanggal</th><th>Kepada</th><th class="right">Total</th><th class="right">Sisa</th><th>Status</th><th></th></tr>${invs.map((i) => { const t = tot(i); return `<tr class="click" data-ku="view" data-id="${i.id}"><td class="mono small nowrap">${esc(i.nomor)}</td><td class="nowrap">${C.fmtDate(i.tanggal)}</td><td>${esc(i.kepada)}</td><td class="right nowrap">${C.fmtRp(t.total)}</td><td class="right nowrap">${C.fmtRp(t.sisa)}</td><td>${statusBadge(i)}</td><td class="right nowrap">${!t.lunas ? `<button class="btn sm ok" data-ku="bayar" data-id="${i.id}">Catat bayar</button>` : ''}</td></tr>`; }).join('')}</table></div>` : '<div class="empty">Belum ada invoice untuk berkas ini.</div>'}</div>
-      <div class="card" style="margin-bottom:14px"><h3>Kwitansi / pembayaran<span class="sp"></span><button class="btn sm" data-ku="new" data-k="bayar">+ Kwitansi</button></h3>${ps.length ? `<div class="tw"><table class="t"><tr><th>Tanggal</th><th>No. Kwitansi</th><th>Dari</th><th>Cara</th><th class="right">Jumlah</th></tr>${ps.map((p) => `<tr class="click" data-ku="view" data-id="${p.id}"><td class="nowrap">${C.fmtDate(p.tanggal)}</td><td class="mono small">${esc(p.nomor)}</td><td>${esc(p.dari)}</td><td class="small">${esc(p.metode || '-')}</td><td class="right nowrap">${C.fmtRp(p.jumlah)}</td></tr>`).join('')}</table></div>` : '<div class="empty small">Belum ada pembayaran.</div>'}</div>` : ''}
+    return `${canKeu() ? `<div class="grid g4" style="margin-bottom:14px"><div class="card kpi"><span>Total tagihan</span><b style="font-size:20px">${C.fmtRp(sum.total)}</b></div><div class="card kpi"><span>Sudah dibayar</span><b style="font-size:20px">${C.fmtRp(sum.dibayar)}</b></div><div class="card kpi ${sum.sisa ? 'bad' : ''}"><span>Sisa tagihan</span><b style="font-size:20px">${C.fmtRp(sum.sisa)}</b></div>${can('fin.report') ? `<div class="card kpi ${sum.tit > 0 ? 'warn' : ''}"><span>Titipan pajak belum disetor</span><b style="font-size:20px">${C.fmtRp(sum.tit)}</b></div>` : ''}</div>
+      <div class="card" style="margin-bottom:14px"><h3>Invoice<span class="sp"></span>${can('inv.create') ? '<button class="btn sm pri" data-ku="new" data-k="invoice">+ Invoice</button>' : ''}</h3>
+      ${invs.length ? `<div class="tw"><table class="t"><tr><th>Nomor</th><th>Tanggal</th><th>Kepada</th><th class="right">Total</th><th class="right">Sisa</th><th>Status</th><th></th></tr>${invs.map((i) => { const t = tot(i); return `<tr class="click" data-ku="view" data-id="${i.id}"><td class="mono small nowrap">${esc(i.nomor)}</td><td class="nowrap">${C.fmtDate(i.tanggal)}</td><td>${esc(i.kepada)}</td><td class="right nowrap">${C.fmtRp(t.total)}</td><td class="right nowrap">${C.fmtRp(t.sisa)}</td><td>${statusBadge(i)}</td><td class="right nowrap">${!t.lunas && can('pay.record') ? `<button class="btn sm ok" data-ku="bayar" data-id="${i.id}">Catat bayar</button>` : ''}</td></tr>`; }).join('')}</table></div>` : '<div class="empty">Belum ada invoice untuk berkas ini.</div>'}</div>
+      <div class="card" style="margin-bottom:14px"><h3>Kwitansi / pembayaran<span class="sp"></span>${can('pay.record') ? '<button class="btn sm" data-ku="new" data-k="bayar">+ Kwitansi</button>' : ''}</h3>${ps.length ? `<div class="tw"><table class="t"><tr><th>Tanggal</th><th>No. Kwitansi</th><th>Dari</th><th>Cara</th><th class="right">Jumlah</th></tr>${ps.map((p) => `<tr class="click" data-ku="view" data-id="${p.id}"><td class="nowrap">${C.fmtDate(p.tanggal)}</td><td class="mono small">${esc(p.nomor)}</td><td>${esc(p.dari)}</td><td class="small">${esc(p.metode || '-')}</td><td class="right nowrap">${C.fmtRp(p.jumlah)}</td></tr>`).join('')}</table></div>` : '<div class="empty small">Belum ada pembayaran.</div>'}</div>` : ''}
       <div class="card"><h3>Tanda terima dokumen<span class="sp"></span><button class="btn sm" data-ku="new" data-k="tandaterima">+ Tanda terima</button></h3>${tts.length ? `<div class="tw"><table class="t"><tr><th>Nomor</th><th>Tanggal</th><th>Jenis</th><th>Pihak</th><th>Dokumen</th></tr>${tts.map((t) => `<tr class="click" data-ku="view" data-id="${t.id}"><td class="mono small">${esc(t.nomor)}</td><td>${C.fmtDate(t.tanggal)}</td><td>${t.arah === 'serah' ? '<span class="b info">Serah ke klien</span>' : '<span class="b acc">Terima dari klien</span>'}</td><td>${esc(t.pihak)}</td><td>${(t.items || []).length}</td></tr>`).join('')}</table></div>` : '<div class="empty small">Belum ada tanda terima.</div>'}</div>`;
   }
   function bind(b, v) {
@@ -350,7 +353,7 @@ window.AppKeuangan = function (A, H) {
   const LSget = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
   const LSset = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* abaikan */ } };
   Views.keuangan = function () {
-    setTitle('Invoice & Kwitansi', `<button class="btn" data-k="csv">Unduh CSV</button><button class="btn pri" data-k="new">+ Buat</button>`);
+    setTitle('Invoice & Kwitansi', `<button class="btn" data-k="csv">Unduh CSV</button>${can('inv.create') || can('pay.record') ? '<button class="btn pri" data-k="new">+ Buat</button>' : ''}`);
     const tab = LSget('wn_kdoc', 'invoice'), ym = LSget('wn_kym', C.isoDate().slice(0, 7)), st = LSget('wn_kst', 'belum'), q = (LSget('wn_kq', '') || '').toLowerCase();
     const [yy, mm] = ym.split('-'), bln = `${C.BULAN[+mm - 1]} ${yy}`;
     const invs = all('invoice');
@@ -377,8 +380,8 @@ window.AppKeuangan = function (A, H) {
     }
     $('#view').innerHTML = `<div class="grid g4"><div class="card kpi ${piutang ? 'bad' : ''} click" data-goto="belum"><span>Tagihan belum dibayar${lewat ? ` · ${lewat} lewat tempo` : ''}</span><b style="font-size:22px">${C.fmtRp(piutang)}</b></div>
       <div class="card kpi click" data-goto="bayar"><span>Uang masuk ${C.BULAN[+mm - 1]}</span><b style="font-size:22px">${C.fmtRp(masukSum)}</b></div>
-      <div class="card kpi"><span>Biaya jasa ditagih ${C.BULAN[+mm - 1]}</span><b style="font-size:22px">${C.fmtRp(jasaBulan)}</b></div>
-      <div class="card kpi ${titip ? 'warn' : ''}"><span>Titipan pajak belum disetor</span><b style="font-size:22px">${C.fmtRp(titip)}</b></div></div>
+      ${can('fin.report') ? `<div class="card kpi"><span>Biaya jasa ditagih ${C.BULAN[+mm - 1]}</span><b style="font-size:22px">${C.fmtRp(jasaBulan)}</b></div>
+      <div class="card kpi ${titip ? 'warn' : ''}"><span>Titipan pajak belum disetor</span><b style="font-size:22px">${C.fmtRp(titip)}</b></div>` : ''}</div>
       <div class="tabs" style="margin-top:16px">${[['invoice', 'Invoice'], ['bayar', 'Kwitansi'], ['tandaterima', 'Tanda terima']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
       <div class="row" style="margin-bottom:12px"><input class="in" type="search" id="kq" placeholder="Cari nomor, nama klien, berkas…" value="${esc(LSget('wn_kq', ''))}" style="flex:1;min-width:200px">
         <input class="in" type="month" id="ym" value="${ym}" style="width:auto" title="Bulan">
@@ -448,5 +451,15 @@ window.AppKeuangan = function (A, H) {
     }));
   }
 
-  return { berkasBody, bind, kopSettings, docView, newMenu };
+  function ringkas() {
+    const invs = all('invoice'), ym = today().slice(0, 7);
+    const piutang = invs.reduce((a, i) => a + tot(i).sisa, 0), lewat = invs.filter(telat).length;
+    const masuk = pays().filter((p) => String(p.tanggal).slice(0, 7) === ym).reduce((a, p) => a + (Number(p.jumlah) || 0), 0);
+    const titip = invs.reduce((a, i) => a + Math.max(0, titipanDiterima(i) - setorOf(i)), 0);
+    return `<div class="grid g4" style="margin-top:14px"><a class="card kpi ${piutang ? 'bad' : ''}" href="#/keuangan" style="text-decoration:none;color:inherit"><span>Piutang (belum dibayar)</span><b style="font-size:20px">${C.fmtRp(piutang)}</b></a>
+      <div class="card kpi ${lewat ? 'bad' : ''}"><span>Invoice lewat tempo</span><b>${lewat}</b></div>
+      <div class="card kpi"><span>Uang masuk bulan ini</span><b style="font-size:20px">${C.fmtRp(masuk)}</b></div>
+      ${can('fin.report') ? `<div class="card kpi ${titip ? 'warn' : ''}"><span>Titipan pajak belum disetor</span><b style="font-size:20px">${C.fmtRp(titip)}</b></div>` : ''}</div>`;
+  }
+  return { berkasBody, bind, kopSettings, docView, newMenu, ringkas };
 };

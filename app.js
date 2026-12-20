@@ -203,7 +203,7 @@
     let sel = LS.getItem('wn_lastuser'); if (!users.find((u) => u.id === sel)) sel = users[0].id;
     const k = kantor();
     showGate(`<div class="gatebox wide"><div class="row"><span class="seal">A</span><div><h2 style="font-size:18px">${esc(k.namaNotaris || 'Kantor Notaris')}</h2><div class="muted small">Notaris di ${esc(k.kedudukan || '-')}</div></div></div>
-      <div class="users">${users.map((u) => `<button type="button" data-u="${u.id}" class="${u.id === sel ? 'on' : ''}"><span class="av">${esc(initials(u.nama))}</span><b class="small">${esc(u.nama)}</b><span class="muted small">${esc((C.ROLES[u.peran] || {}).label || '')}</span></button>`).join('')}</div>
+      <div class="users">${users.map((u) => `<button type="button" data-u="${u.id}" class="${u.id === sel ? 'on' : ''}"><span class="av">${esc(initials(u.nama))}</span><b class="small">${esc(u.nama)}</b><span class="muted small">${esc(C.roleLabel(u.peran))}</span></button>`).join('')}</div>
       <form id="f" class="row" style="justify-content:center"><input class="in pin" name="pin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN" style="max-width:200px" autofocus><button class="btn pri">Masuk</button></form>
       <p class="center small muted" style="text-align:center;margin-top:14px"><a href="#" id="lockAll">Kunci perangkat (minta kata sandi kantor)</a></p></div>`, (g) => {
       $$('[data-u]', g).forEach((b) => (b.onclick = () => { sel = b.dataset.u; $$('[data-u]', g).forEach((x) => x.classList.toggle('on', x === b)); $('[name=pin]', g).focus(); }));
@@ -230,21 +230,22 @@
   /* ================= SHELL & ROUTER ================= */
   const NAV = [
     { id: 'dash', label: 'Dasbor', icon: '◧', perm: 'dash' },
-    { id: 'berkas', label: 'Berkas', icon: '▤', perm: 'berkas' },
-    { id: 'pihak', label: 'Data Pihak', icon: '☺', perm: 'pihak' },
+    { id: 'berkas', label: 'Pekerjaan', icon: '▤', perm: 'berkas' },
+    { id: 'pihak', label: 'Data Klien', icon: '☺', perm: 'pihak' },
     { id: 'akta', label: 'Akta & Draf', icon: '✎', perm: 'akta' },
     { id: 'ppat', label: 'Tracking PPAT', icon: '⇄', perm: 'ppat.view' },
     { id: 'keuangan', label: 'Invoice & Kwitansi', icon: '₨', perm: 'keuangan' },
     { sep: 'Protokol' },
     { id: 'protokol', label: 'Repertorium & Klapper', icon: '☰', perm: 'protokol' },
     { id: 'template', label: 'Template Akta', icon: '❏', perm: 'akta' },
+    { id: 'format', label: 'Format untuk Claude', icon: '⇪', perm: 'format' },
     { sep: 'Kantor' },
     { id: 'pengaturan', label: 'Pengaturan', icon: '⚙', perm: 'dash' },
   ];
   function startShell() {
     gate.innerHTML = ''; shell.hidden = false;
     const k = kantor(); $('#kantorNama').textContent = k.namaNotaris || 'Kantor Notaris'; $('#kantorSub').textContent = 'Notaris · ' + (k.kedudukan || '');
-    $('#meBtn').innerHTML = `<span class="av" style="width:26px;height:26px;font-size:11px">${esc(initials(S.user.nama))}</span><span style="flex:1">${esc(S.user.nama)}<br><span style="opacity:.6;font-size:11px">${esc((C.ROLES[S.user.peran] || {}).label)} · Keluar</span></span>`;
+    $('#meBtn').innerHTML = `<span class="av" style="width:26px;height:26px;font-size:11px">${esc(initials(S.user.nama))}</span><span style="flex:1">${esc(S.user.nama)}<br><span style="opacity:.6;font-size:11px">${esc(C.roleLabel(S.user.peran))} · Keluar</span></span>`;
     $('#meBtn').onclick = logout;
     $('#syncBtn').onclick = () => runSync(true);
     $('#hamb').onclick = () => $('#side').classList.toggle('open');
@@ -252,7 +253,8 @@
   }
   function renderNav(cur) {
     const badge = { akta: all('akta').filter((a) => a.status === 'review').length };
-    $('#nav').innerHTML = NAV.filter((n) => n.sep || can(n.perm)).map((n) => n.sep ? `<div class="sep">${n.sep}</div>` : `<a href="#/${n.id}" class="${cur === n.id ? 'on' : ''}"><span>${n.icon}</span>${n.label}${badge[n.id] && S.user.peran === 'notaris' ? `<span class="n">${badge[n.id]}</span>` : ''}</a>`).join('');
+    const secHas = (i) => { for (let k = i + 1; k < NAV.length && !NAV[k].sep; k++) if (can(NAV[k].perm)) return true; return false; };
+    $('#nav').innerHTML = NAV.filter((n, i) => (n.sep ? secHas(i) : can(n.perm))).map((n) => n.sep ? `<div class="sep">${n.sep}</div>` : `<a href="#/${n.id}" class="${cur === n.id ? 'on' : ''}"><span>${n.icon}</span>${n.label}${badge[n.id] && S.user.peran === 'notaris' ? `<span class="n">${badge[n.id]}</span>` : ''}</a>`).join('');
   }
   const Views = {}; // diisi oleh views.js
   function route() {
@@ -283,10 +285,16 @@
         if (newHeader) { S.header = newHeader; await V.put('kv', 'header', newHeader); }
       }, S.header, interactive, { dirty: S.dirty });
       S.dirty = false;
+      fixJobNumbers();
       await uploadPendingAttachments();
       if (r.toLocal && S.user) { const u = get(S.user.id); if (!u || u.aktif === false) { toast('Akun Anda dinonaktifkan'); S.user = null; return screenLogin(); } S.user = u; if (!sheet.open) rerender(); }
     } catch (e) { syncErr = e.message; if (interactive) toast('Sinkron: ' + e.message); }
     finally { syncing = false; updateSyncUi(); }
+  }
+  function fixJobNumbers() {
+    const ch = C.dedupeJobNumbers(all('berkas'));
+    ch.forEach((c) => { const b = get(c.id); if (!b) return; b.nomor = c.nomor; (b.riwayat = b.riwayat || []).push({ at: Date.now(), by: S.user ? S.user.id : '', teks: `Nomor diganti ${c.dari} → ${c.nomor} (nomor ganda dari perangkat lain)` }); save(b, { quiet: true }); });
+    if (ch.length) { toast(`${ch.length} nomor pekerjaan ganda diperbaiki otomatis`); scheduleSync(1500); }
   }
   function updateSyncUi() {
     const b = $('#syncBtn'); if (!b) return;
@@ -367,11 +375,12 @@
   Views.pengaturan = function (tab) {
     const isN = S.user.peran === 'notaris';
     tab = tab || (isN ? 'kantor' : 'akun');
-    const tabs = [['akun', 'Akun saya'], ...(isN ? [['kantor', 'Profil kantor'], ['kop', 'Kop & dokumen'], ['pengguna', 'Pengguna & peran']] : []), ['sinkron', 'Sinkron Drive'], ...(isN ? [['keamanan', 'Keamanan & cadangan'], ['log', 'Log audit']] : [])];
+    const tabs = [['akun', 'Akun saya'], ...(isN ? [['kantor', 'Profil kantor'], ['kop', 'Kop & dokumen']] : []), ...(can('users') ? [['pengguna', 'Pengguna & peran']] : []), ...(can('tarif') ? [['tarif', 'Tarif layanan']] : []), ['sinkron', 'Sinkron Drive'], ...(isN ? [['keamanan', 'Keamanan & cadangan'], ['log', 'Log audit']] : [])];
+    if (!tabs.some(([t]) => t === tab)) tab = tabs[0][0];
     setTitle('Pengaturan');
     const k = kantor();
     let body = '';
-    if (tab === 'akun') body = `<div class="card" style="max-width:520px"><h3>Akun saya</h3><p>${esc(S.user.nama)} · <span class="b acc">${esc(C.ROLES[S.user.peran].label)}</span></p>
+    if (tab === 'akun') body = `<div class="card" style="max-width:520px"><h3>Akun saya</h3><p>${esc(S.user.nama)} · <span class="b acc">${esc(C.roleLabel(S.user.peran))}</span></p>
       <form id="fPin">${field('old', 'PIN lama', '', { type: 'password', attr: 'inputmode="numeric" maxlength="6"' })}${field('pin', 'PIN baru (4–6 angka)', '', { type: 'password', attr: 'inputmode="numeric" maxlength="6"' })}<button class="btn pri">Ganti PIN</button></form></div>`;
     if (tab === 'kantor') body = `<form class="card" id="fK" style="max-width:760px"><h3>Profil kantor</h3><div class="fg">
       ${field('namaNotaris', 'Nama notaris', k.namaNotaris)}${field('gelar', 'Gelar', k.gelar)}${field('kedudukan', 'Tempat kedudukan', k.kedudukan)}${field('wilayah', 'Daerah kerja PPAT', k.wilayah)}
@@ -387,9 +396,9 @@
       </div><button class="btn pri">Simpan</button></form>`;
     if (tab === 'pengguna') {
       const us = S.records.filter((r) => r.type === 'user' && !r.deleted);
-      body = `<div class="card"><h3>Pengguna<span class="sp"></span><button class="btn pri sm" data-act="uAdd">+ Tambah staf</button></h3>
-        <table class="t"><tr><th>Nama</th><th>Peran</th><th>Email</th><th>Status</th><th></th></tr>${us.map((u) => `<tr><td><b>${esc(u.nama)}</b></td><td>${esc((C.ROLES[u.peran] || {}).label)}</td><td>${esc(u.email || '-')}</td><td>${u.aktif === false ? '<span class="b bad">Nonaktif</span>' : '<span class="b ok">Aktif</span>'}</td><td class="right"><button class="btn sm" data-act="uEdit" data-id="${u.id}">Ubah</button></td></tr>`).join('')}</table>
-        <hr><div class="small muted"><b>Hak akses:</b> Notaris — semua. Staf akta — berkas, pihak, draf akta, protokol. Staf PPAT — seperti staf akta + tracking PPAT. Keuangan — dasbor, berkas, invoice, kwitansi, tanda terima. Hanya notaris yang bisa menyetujui draf, memberi/membatalkan nomor akta, mengelola pengguna dan template.</div></div>`;
+      body = `<div class="card"><h3>Pengguna<span class="sp"></span><button class="btn pri sm" data-act="uAdd">+ Tambah pengguna</button></h3>
+        <table class="t"><tr><th>Nama</th><th>Peran</th><th>Email</th><th>Status</th><th></th></tr>${us.map((u) => `<tr><td><b>${esc(u.nama)}</b></td><td>${esc(C.roleLabel(u.peran))}${u.izin && Object.keys(u.izin).length ? ' <span class="b info">izin khusus</span>' : ''}</td><td>${esc(u.email || '-')}</td><td>${u.aktif === false ? '<span class="b bad">Nonaktif</span>' : '<span class="b ok">Aktif</span>'}</td><td class="right"><button class="btn sm" data-act="uEdit" data-id="${u.id}">Ubah</button></td></tr>`).join('')}</table>
+        <hr><div class="small muted"><b>Hak akses bawaan:</b> Notaris — semua. Asisten — pekerjaan, klien, akta, PPAT, protokol, format (tanpa keuangan). Admin — pekerjaan, klien, invoice &amp; pembayaran, tarif, format, kelola pengguna selain notaris. Staff — pekerjaan yang ditugaskan, checklist, unggah dokumen. Notaris bisa menambah/mencabut izin tiap orang lewat tombol Ubah. Hanya notaris yang menyetujui draf dan memberi nomor akta.</div></div>`;
     }
     if (tab === 'sinkron') body = `<div class="card" style="max-width:760px"><h3>Sinkron Google Drive</h3>
       <p class="small muted">Data kantor disimpan terenkripsi di folder <b>Assist Notaris</b> di Google Drive akun yang pertama kali menghubungkan. Akun Google lain (notaris/staf di kota lain) bisa ikut memakai setelah folder dibagikan di bawah. Setiap orang tetap masuk dengan nama &amp; PIN sendiri.</p>
@@ -401,6 +410,7 @@
     if (tab === 'keamanan') body = `<div class="grid g2"><form class="card" id="fPw"><h3>Ganti kata sandi kantor</h3>${field('old', 'Kata sandi lama', '', { type: 'password' })}${field('pw1', 'Kata sandi baru', '', { type: 'password' })}${field('pw2', 'Ulangi', '', { type: 'password' })}<button class="btn pri">Ganti</button><p class="small muted">Perangkat lain yang sudah "diingat" tetap bisa dibuka; perangkat yang meminta kata sandi memakai kata sandi baru setelah sinkron.</p></form>
       <div class="card"><h3>Cadangan</h3><p class="small muted">File cadangan berisi seluruh data + lampiran, terenkripsi dengan kunci kantor. Simpan juga di flashdisk/hard disk kantor secara berkala.</p><div class="row"><button class="btn pri" data-act="bExp">Unduh cadangan (.anx)</button><button class="btn" data-act="bImp">Gabungkan dari cadangan</button></div>
       <hr><h3>Perangkat ini</h3><label class="check"><input type="checkbox" id="askpw" ${LS.getItem('wn_askpw') === '1' ? 'checked' : ''}> Selalu minta kata sandi kantor saat aplikasi dibuka</label></div></div>`;
+    if (tab === 'tarif') body = '<div id="tarifBox"></div>';
     if (tab === 'log') {
       const logs = all('log').sort((a, b) => b.at - a.at).slice(0, 300);
       body = `<div class="card"><h3>Log audit <span class="muted small">(300 terakhir)</span></h3><div class="tw"><table class="t"><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th></tr>${logs.map((l) => `<tr><td class="nowrap small">${new Date(l.at).toLocaleString('id-ID')}</td><td>${esc(userName(l.by))}</td><td>${esc(l.aksi)} ${l.ref ? `<span class="muted">· ${esc(l.ref)}</span>` : ''}</td></tr>`).join('')}</table></div></div>`;
@@ -408,6 +418,7 @@
     $('#view').innerHTML = `<div class="tabs">${tabs.map(([id, l]) => `<button class="${tab === id ? 'on' : ''}" onclick="location.hash='#/pengaturan/${id}'">${l}</button>`).join('')}</div>${body}`;
     const v = $('#view');
     if (tab === 'kop' && A2().KU) A2().KU.kopSettings(v);
+    if (tab === 'tarif' && A2().F3) A2().F3.tarifSettings(v);
     const sb = $('#shareBox', v);
     if (sb) (async () => {
       try {
@@ -448,28 +459,36 @@
     };
   };
   function editUser(u) {
-    const isNew = !u; u = u || { peran: 'akta', aktif: true };
-    const self = u.id === S.user.id;
-    openSheet(isNew ? 'Tambah staf' : 'Ubah pengguna', `<form id="fU">${field('nama', 'Nama lengkap', u.nama)}${field('email', 'Email (opsional)', u.email, { type: 'email' })}
-      ${field('peran', 'Peran', u.peran, { type: 'select', options: Object.entries(C.ROLES).map(([k, v]) => [k, v.label]) })}
+    const isNew = !u; u = u || { peran: 'staff', aktif: true };
+    const self = u.id === S.user.id, meN = S.user.peran === 'notaris';
+    if (!meN && C.roleOf(u) === 'notaris') return toast('Hanya notaris yang bisa mengubah akun notaris');
+    const roleOpts = Object.entries(C.ROLES).filter(([k]) => meN || k !== 'notaris').map(([k, v]) => [k, v.label]);
+    const izin = u.izin || {};
+    const izinRows = C.PERMS.map(([k, lb]) => `<tr><td>${esc(lb)}</td><td class="nowrap"><select class="in" data-iz="${k}" style="width:auto">${[['', 'Ikut peran'], ['1', 'Diizinkan'], ['0', 'Dicabut']].map(([v, l]) => `<option value="${v}" ${(izin[k] === true && v === '1') || (izin[k] === false && v === '0') || (izin[k] == null && v === '') ? 'selected' : ''}>${l}</option>`).join('')}</select></td><td class="small" data-def="${k}"></td></tr>`).join('');
+    openSheet(isNew ? 'Tambah pengguna' : 'Ubah pengguna', `<form id="fU">${field('nama', 'Nama lengkap', u.nama)}${field('email', 'Email (opsional)', u.email, { type: 'email' })}
+      ${field('peran', 'Peran', C.ROLES[u.peran] ? u.peran : C.LEGACY[u.peran] || 'staff', { type: 'select', options: roleOpts })}
       ${field('pin', isNew ? 'PIN awal (4–6 angka)' : 'PIN baru (kosongkan jika tidak diganti)', '', { type: 'password', attr: 'inputmode="numeric" maxlength="6"', hint: 'Sampaikan PIN ke staf; staf bisa menggantinya di Pengaturan → Akun saya.' })}
-      ${!self ? `<label class="check"><input type="checkbox" name="aktif" ${u.aktif !== false ? 'checked' : ''}> Aktif (hilangkan centang untuk mencabut akses)</label>` : ''}</form>`,
+      ${!self ? `<label class="check"><input type="checkbox" name="aktif" ${u.aktif !== false ? 'checked' : ''}> Aktif (hilangkan centang untuk mencabut akses)</label>` : ''}</form>
+      ${meN ? `<hr><h3 style="font-size:14px">Izin khusus</h3><p class="small muted">Kosongkan ("Ikut peran") untuk memakai hak bawaan peran. Kolom kanan menunjukkan hak bawaan peran yang dipilih.</p><div class="tw"><table class="t small">${izinRows}</table></div>` : ''}`,
       `<button class="btn" data-close>Batal</button><button class="btn pri" id="sv">Simpan</button>`, (sh) => {
+        const showDef = () => { const r = $('[name=peran]', sh).value; $$('[data-def]', sh).forEach((td) => { const ok = C.can({ peran: r }, td.dataset.def); td.innerHTML = ok ? '<span class="b ok">bawaan: ya</span>' : '<span class="b">bawaan: tidak</span>'; }); };
+        $('[name=peran]', sh).onchange = showDef; showDef();
         $('#sv', sh).onclick = async () => {
           const d = formData($('#fU', sh));
           if (!d.nama) return toast('Nama wajib');
           if ((isNew || d.pin) && !/^\d{4,6}$/.test(d.pin)) return toast('PIN harus 4–6 angka');
-          if (self && d.peran !== 'notaris' && !all('user').some((x) => x.id !== u.id && x.peran === 'notaris' && x.aktif !== false)) return toast('Harus ada minimal satu notaris aktif');
+          if (self && d.peran !== 'notaris' && C.roleOf(u) === 'notaris' && !all('user').some((x) => x.id !== u.id && C.roleOf(x) === 'notaris' && x.aktif !== false)) return toast('Harus ada minimal satu notaris aktif');
           Object.assign(u, { nama: d.nama.toUpperCase(), email: d.email, peran: d.peran });
+          if (meN) { const iz = {}; $$('[data-iz]', sh).forEach((el) => { if (el.value === '1') iz[el.dataset.iz] = true; if (el.value === '0') iz[el.dataset.iz] = false; }); u.izin = iz; }
           if (!self) u.aktif = !!d.aktif;
           if (d.pin) u.pinHash = await V.sha(S.header.kantorId + ':' + d.pin);
           if (isNew) { u.id = C.uid(); u.type = 'user'; u.createdAt = Date.now(); }
-          save(u); log((isNew ? 'Tambah' : 'Ubah') + ' pengguna', u.nama); closeSheet(); rerender();
+          save(u); log((isNew ? 'Tambah' : 'Ubah') + ' pengguna', u.nama + ' · ' + C.roleLabel(u.peran)); closeSheet(); rerender();
         };
       });
   }
 
   const A2 = () => window.App;
   window.App = { S, C, V, DS, $, $$, esc, get, all, kantor, userName, save, remove, log, can, toast, openSheet, closeSheet, formData, field, download, initials, ago, setTitle, rerender, Views, addAttachment, attachmentBlob, runSync };
-  document.addEventListener('DOMContentLoaded', () => { if (window.AppViews) window.AppViews(window.App); boot().catch((e) => { gate.innerHTML = `<div class="gatebox"><h2>Gagal membuka</h2><p>${esc(e.message)}</p></div>`; }); });
+  document.addEventListener('DOMContentLoaded', () => { if (window.AppViews) window.AppViews(window.App); if (window.AppFase3) window.AppFase3(window.App); boot().catch((e) => { gate.innerHTML = `<div class="gatebox"><h2>Gagal membuka</h2><p>${esc(e.message)}</p></div>`; }); });
 })();

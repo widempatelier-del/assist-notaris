@@ -14,6 +14,10 @@ window.AppViews = function (A) {
   const lateBerkas = (b) => b.status === 'aktif' && b.tenggat && b.tenggat < today();
   const ppatLate = (b) => Object.entries(b.ppat || {}).filter(([, s]) => s.status === 'proses' && s.target && s.target < today());
   const docProgress = (b) => { const ks = Object.keys(b.dok || {}); return { done: ks.filter((k) => b.dok[k].ada).length, total: ks.length }; };
+  const roleNow = () => C.roleOf(A.S.user);
+  const myJob = (b) => b.pic === A.S.user.id || (b.staf || []).includes(A.S.user.id);
+  const skBadge = (b) => { const k = C.statusKerja(b); const cls = { baru: 'info', dokumen: 'warn', proses: '', tunda: 'warn', selesai: 'ok', serah: 'ok', batal: 'bad' }[k]; return `<span class="b ${cls}">${esc(C.statusKerjaLabel(k))}</span>`; };
+  const stafNames = (b) => (b.staf || []).map(userName).join(', ');
   function riwayat(b, teks) { b.riwayat = b.riwayat || []; b.riwayat.push({ at: Date.now(), by: A.S.user.id, teks }); }
 
   /* ---------- template ---------- */
@@ -26,7 +30,8 @@ window.AppViews = function (A) {
 
   /* ================= DASBOR ================= */
   Views.dash = function () {
-    setTitle('Dasbor', can('berkas') ? `<a class="btn pri" href="#/berkas/baru">+ Berkas baru</a>` : '');
+    if (roleNow() === 'staff') return dashStaff();
+    setTitle('Dasbor', can('berkas.create') ? `<a class="btn pri" href="#/berkas/baru">+ Pekerjaan baru</a>` : '');
     const bs = all('berkas'), aktif = bs.filter((b) => b.status === 'aktif');
     const review = all('akta').filter((a) => a.status === 'review');
     const late = aktif.filter(lateBerkas);
@@ -55,13 +60,16 @@ window.AppViews = function (A) {
       <div class="card kpi ${review.length ? 'warn' : ''}"><span>Draf menunggu review</span><b>${review.length}</b></div>
       <div class="card kpi ${late.length ? 'bad' : ''}"><span>Berkas lewat tenggat</span><b>${late.length}</b></div>
       <div class="card kpi ${pl.length ? 'bad' : ''}"><span>PPAT terlambat di instansi</span><b>${pl.length}</b></div></div>
+      ${can('keuangan') && A.KU && A.KU.ringkas ? A.KU.ringkas() : ''}
+      ${(() => { const mine = aktif.filter(myJob); return mine.length && !isN() ? `<div class="card" style="margin-top:14px"><h3>Pekerjaan yang saya tangani (${mine.length})</h3><table class="t small">${mine.slice(0, 10).map((b) => `<tr class="click" data-go="${b.id}"><td class="mono nowrap">${esc(b.nomor)}</td><td><b>${esc(b.judul)}</b></td><td>${skBadge(b)}</td><td class="nowrap">${b.tenggat ? `<span class="${lateBerkas(b) ? 'b bad' : ''}">${C.fmtDate(b.tenggat)}</span>` : '-'}</td></tr>`).join('')}</table></div>` : ''; })()}
       <div class="grid g2" style="margin-top:14px">
       <div class="card"><h3>Berkas aktif per tahap</h3><div class="bar">${counts.map((c, i) => (c ? `<i style="width:${(c / tot) * 100}%;background:${colors[i]}" title="${C.STAGES[i].label}: ${c}"></i>` : '')).join('')}</div>
         <table class="t small" style="margin-top:8px">${C.STAGES.map((s, i) => `<tr><td><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${colors[i]};margin-right:6px"></span>${s.label}</td><td class="right"><b>${counts[i]}</b></td></tr>`).join('')}</table></div>
-      <div class="card"><h3>Kewajiban laporan bulan ini</h3><table class="t small">${KP.map((k) => { const d = kpDone(k.id); const over = !d && today() > k.due; return `<tr><td><label class="check"><input type="checkbox" data-kp="${k.id}" ${d ? 'checked' : ''} ${isN() || A.S.user.peran !== 'keuangan' ? '' : 'disabled'}> <span><b>${esc(k.label)}</b><br><span class="muted">${esc(k.note)}</span></span></label></td><td class="right nowrap">${d ? `<span class="b ok">Selesai</span><br><span class="muted">${esc(userName(d.by))}</span>` : `<span class="b ${over ? 'bad' : 'warn'}">${over ? 'Lewat ' : 'Batas '}${C.fmtDate(k.due)}</span>`}</td></tr>`; }).join('')}</table>
+      <div class="card"><h3>Kewajiban laporan bulan ini</h3><table class="t small">${KP.map((k) => { const d = kpDone(k.id); const over = !d && today() > k.due; return `<tr><td><label class="check"><input type="checkbox" data-kp="${k.id}" ${d ? 'checked' : ''} ${['notaris', 'asisten'].includes(roleNow()) ? '' : 'disabled'}> <span><b>${esc(k.label)}</b><br><span class="muted">${esc(k.note)}</span></span></label></td><td class="right nowrap">${d ? `<span class="b ok">Selesai</span><br><span class="muted">${esc(userName(d.by))}</span>` : `<span class="b ${over ? 'bad' : 'warn'}">${over ? 'Lewat ' : 'Batas '}${C.fmtDate(k.due)}</span>`}</td></tr>`; }).join('')}</table>
         <p class="small muted">Batas waktu mengikuti ketentuan umum; sesuaikan bila MPD/BPN setempat menetapkan lain.</p></div>
       <div class="card"><h3>Perlu tindakan</h3>${todo.length ? `<ul class="small" style="margin:0;padding-left:18px;line-height:2">${todo.slice(0, 14).map((t) => `<li>${t}</li>`).join('')}</ul>` : '<div class="empty">Tidak ada yang mendesak 👍</div>'}</div>
       <div class="card"><h3>Aktivitas terbaru</h3>${logs.length ? `<ul class="tl small">${logs.map((l) => `<li><b>${esc(userName(l.by))}</b> ${esc(l.aksi)} ${l.ref ? `<span class="muted">· ${esc(l.ref)}</span>` : ''}<div class="when">${A.ago(l.at)}</div></li>`).join('')}</ul>` : '<div class="empty">Belum ada aktivitas</div>'}</div></div>`;
+    $$('[data-go]').forEach((el) => (el.onclick = () => (location.hash = '#/berkas/' + el.dataset.go)));
     $$('[data-kp]').forEach((cb) => (cb.onchange = () => {
       const id = 'kp-' + cb.dataset.kp, k = KP.find((x) => x.id === cb.dataset.kp);
       if (cb.checked) { save({ id, type: 'kepatuhan', at: Date.now(), by: A.S.user.id }); log('Tandai selesai', k.label); }
@@ -70,24 +78,36 @@ window.AppViews = function (A) {
     }));
   };
 
+  function dashStaff() {
+    setTitle('Dasbor');
+    const mine = all('berkas').filter((b) => b.status === 'aktif' && myJob(b)).sort((a, b) => String(a.tenggat || '9').localeCompare(String(b.tenggat || '9')));
+    const kurang = mine.filter((b) => docProgress(b).done < docProgress(b).total);
+    const late = mine.filter(lateBerkas);
+    $('#view').innerHTML = `<div class="grid g4"><div class="card kpi"><span>Tugas aktif saya</span><b>${mine.length}</b></div>
+      <div class="card kpi ${late.length ? 'bad' : ''}"><span>Lewat tenggat</span><b>${late.length}</b></div>
+      <div class="card kpi ${kurang.length ? 'warn' : ''}"><span>Dokumen belum lengkap</span><b>${kurang.length}</b></div></div>
+      <div class="card" style="margin-top:14px"><h3>Tugas saya</h3>${mine.length ? `<table class="t"><tr><th>Nomor</th><th>Pekerjaan</th><th>Status</th><th>Checklist</th><th>Tenggat</th></tr>${mine.map((b) => { const dp = docProgress(b); return `<tr class="click" data-go="${b.id}"><td class="mono nowrap">${esc(b.nomor)}</td><td><b>${esc(b.judul)}</b><div class="small muted">${esc(stageLabel(b.tahap))}</div></td><td>${skBadge(b)}</td><td class="small">${dp.done}/${dp.total}</td><td class="nowrap">${b.tenggat ? `<span class="${lateBerkas(b) ? 'b bad' : ''}">${C.fmtDate(b.tenggat)}</span>` : '-'}</td></tr>`; }).join('')}</table>` : '<div class="empty">Belum ada pekerjaan yang ditugaskan ke Anda.</div>'}</div>`;
+    $$('[data-go]').forEach((el) => (el.onclick = () => (location.hash = '#/berkas/' + el.dataset.go)));
+  }
+
   /* ================= BERKAS ================= */
   Views.berkas = function (id, tab) {
-    if (id === 'baru') return newBerkas();
+    if (id === 'baru') { if (!can('berkas.create')) { location.hash = '#/berkas'; return; } return newBerkas(); }
     if (id) return berkasDetail(get(id), tab || 'pihak');
     const mode = localStorage.getItem('wn_bview') || (window.innerWidth < 900 ? 'daftar' : 'papan');
     const st = localStorage.getItem('wn_bstat') || 'aktif';
-    setTitle('Berkas', `<a class="btn pri" href="#/berkas/baru">+ Berkas baru</a>`);
+    setTitle('Pekerjaan', can('berkas.create') ? `<a class="btn pri" href="#/berkas/baru">+ Pekerjaan baru</a>` : '');
     const q = (localStorage.getItem('wn_bq') || '').toLowerCase();
-    let bs = all('berkas').filter((b) => st === 'semua' || b.status === st);
+    let bs = all('berkas').filter((b) => st === 'semua' || (st === 'saya' ? b.status === 'aktif' && myJob(b) : C.STATUS_KERJA.some((x) => x.id === st) ? C.statusKerja(b) === st : b.status === st));
     if (q) bs = bs.filter((b) => (b.nomor + ' ' + b.judul + ' ' + (b.pihak || []).map((p) => pname(p.pihakId)).join(' ')).toLowerCase().includes(q));
     bs.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-    const card = (b) => `<div class="kc ${lateBerkas(b) ? 'late' : ''}" data-go="${b.id}"><div class="mono">${esc(b.nomor)}</div><b>${esc(b.judul)}</b><div class="small muted">${esc(C.layanan(b.layanan).label)}</div><div class="row small" style="margin-top:4px"><span class="muted">${esc(userName(b.pic))}</span><span class="sp"></span>${b.tenggat ? `<span class="${lateBerkas(b) ? 'b bad' : 'muted'}">${C.fmtDate(b.tenggat)}</span>` : ''}</div></div>`;
+    const card = (b) => `<div class="kc ${lateBerkas(b) ? 'late' : ''}" data-go="${b.id}"><div class="mono">${esc(b.nomor)}</div><b>${esc(b.judul)}</b><div class="small muted">${esc(C.layanan(b.layanan).label)}</div><div style="margin-top:3px">${skBadge(b)}</div><div class="row small" style="margin-top:4px"><span class="muted">${esc(userName(b.pic))}</span><span class="sp"></span>${b.tenggat ? `<span class="${lateBerkas(b) ? 'b bad' : 'muted'}">${C.fmtDate(b.tenggat)}</span>` : ''}</div></div>`;
     $('#view').innerHTML = `<div class="row noprint" style="margin-bottom:12px"><input class="in search" id="q" placeholder="Cari nomor, judul, nama pihak…" value="${esc(q)}">
-      <select class="in" id="st" style="width:auto">${[['aktif', 'Aktif'], ['selesai', 'Selesai'], ['batal', 'Batal'], ['semua', 'Semua']].map(([v, l]) => `<option value="${v}" ${st === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <select class="in" id="st" style="width:auto">${[['aktif', 'Aktif'], ['saya', 'Tugas saya'], ...C.STATUS_KERJA.map((x) => [x.id, '· ' + x.label]), ['semua', 'Semua']].map(([v, l]) => `<option value="${v}" ${st === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <span class="sp"></span><div class="tabs" style="margin:0;border:0"><button class="${mode === 'papan' ? 'on' : ''}" data-m="papan">Papan</button><button class="${mode === 'daftar' ? 'on' : ''}" data-m="daftar">Daftar</button></div></div>
       ${!bs.length ? '<div class="card empty">Belum ada berkas. Klik "+ Berkas baru".</div>' : mode === 'papan'
         ? `<div class="kanban">${C.STAGES.map((s) => { const list = bs.filter((b) => b.tahap === s.id); return `<div class="col"><h4>${s.label}<span>${list.length}</span></h4>${list.map(card).join('')}</div>`; }).join('')}</div>`
-        : `<div class="card tw"><table class="t"><tr><th>Nomor</th><th>Judul</th><th>Layanan</th><th>Tahap</th><th>Dokumen</th><th>PIC</th><th>Tenggat</th></tr>${bs.map((b) => { const dp = docProgress(b); return `<tr class="click" data-go="${b.id}"><td class="mono nowrap">${esc(b.nomor)}</td><td><b>${esc(b.judul)}</b></td><td class="small">${esc(C.layanan(b.layanan).label)}</td><td><span class="b">${stageLabel(b.tahap)}</span></td><td class="small">${dp.done}/${dp.total}</td><td class="small">${esc(userName(b.pic))}</td><td class="nowrap">${b.tenggat ? `<span class="${lateBerkas(b) ? 'b bad' : ''}">${C.fmtDate(b.tenggat)}</span>` : '-'}</td></tr>`; }).join('')}</table></div>`}`;
+        : `<div class="card tw"><table class="t"><tr><th>Nomor</th><th>Judul</th><th>Layanan</th><th>Status</th><th>Tahap</th><th>Dokumen</th><th>PIC</th><th>Tenggat</th></tr>${bs.map((b) => { const dp = docProgress(b); return `<tr class="click" data-go="${b.id}"><td class="mono nowrap">${esc(b.nomor)}</td><td><b>${esc(b.judul)}</b></td><td class="small">${esc(C.layanan(b.layanan).label)}</td><td>${skBadge(b)}</td><td><span class="b">${stageLabel(b.tahap)}</span></td><td class="small">${dp.done}/${dp.total}</td><td class="small">${esc(userName(b.pic))}</td><td class="nowrap">${b.tenggat ? `<span class="${lateBerkas(b) ? 'b bad' : ''}">${C.fmtDate(b.tenggat)}</span>` : '-'}</td></tr>`; }).join('')}</table></div>`}`;
     $('#q').oninput = (e) => { localStorage.setItem('wn_bq', e.target.value); clearTimeout(Views._qt); Views._qt = setTimeout(() => { rerender(); const i = $('#q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 350); };
     $('#st').onchange = (e) => { localStorage.setItem('wn_bstat', e.target.value); rerender(); };
     $$('[data-m]').forEach((b) => (b.onclick = () => { localStorage.setItem('wn_bview', b.dataset.m); rerender(); }));
@@ -95,12 +115,13 @@ window.AppViews = function (A) {
   };
 
   function newBerkas(prefill = {}) {
-    setTitle('Berkas baru');
+    setTitle('Pekerjaan baru');
     $('#view').innerHTML = `<form class="card" id="fB" style="max-width:760px"><div class="fg">
       ${field('layanan', 'Jenis layanan', prefill.layanan || 'ajb', { type: 'select', options: C.LAYANAN.map((l) => [l.id, l.label]), cls: 'full' })}
       ${field('judul', 'Judul berkas', '', { ph: 'mis. AJB Budi → Siti, SHM 123/Sayang', cls: 'full' })}
       ${field('tanggal', 'Tanggal masuk', today(), { type: 'date' })}${field('tenggat', 'Target selesai', '', { type: 'date' })}
-      ${field('pic', 'Penanggung jawab (PIC)', A.S.user.id, { type: 'select', options: userOpts() })}${field('telepon', 'No. WhatsApp klien (untuk kabar status)', '', { ph: '08…' })}
+      ${field('pic', 'Penanggung jawab (PIC)', A.S.user.id, { type: 'select', options: userOpts() })}${field('statusKerja', 'Status', 'baru', { type: 'select', options: C.STATUS_KERJA.slice(0, 4).map((x) => [x.id, x.label]) })}
+      <div class="f full"><label>Staf yang ditugaskan</label><div class="row">${all('user').filter((u) => u.aktif !== false).map((u) => `<label class="check small"><input type="checkbox" data-staf="${u.id}"> ${esc(u.nama)}</label>`).join('')}</div></div>${field('telepon', 'No. WhatsApp klien (untuk kabar status)', '', { ph: '08…' })}
       ${field('catatan', 'Catatan', '', { type: 'textarea', cls: 'full' })}
       </div><div id="dokPrev" class="small muted"></div><hr><div class="row"><a class="btn" href="#/berkas">Batal</a><span class="sp"></span><button class="btn pri">Buat berkas</button></div></form>`;
     const f = $('#fB');
@@ -110,10 +131,11 @@ window.AppViews = function (A) {
       e.preventDefault(); const d = formData(f);
       const l = C.layanan(d.layanan);
       if (!d.judul) d.judul = l.label;
-      const b = { id: C.uid(), type: 'berkas', nomor: C.nextBerkasNumber(all('berkas'), d.tanggal), layanan: d.layanan, kategori: l.kategori, judul: d.judul, tanggal: d.tanggal, tenggat: d.tenggat, pic: d.pic, telepon: d.telepon, catatan: d.catatan, tahap: 'masuk', status: 'aktif', pihak: [], dok: {}, riwayat: [] };
+      const staf = $$('[data-staf]', f).filter((x) => x.checked).map((x) => x.dataset.staf);
+      const b = { id: C.uid(), type: 'berkas', createdAt: Date.now(), statusKerja: d.statusKerja || 'baru', staf, nomor: C.nextJobNumber(all('berkas'), d.tanggal), layanan: d.layanan, kategori: l.kategori, judul: d.judul, tanggal: d.tanggal, tenggat: d.tenggat, pic: d.pic, telepon: d.telepon, catatan: d.catatan, tahap: 'masuk', status: 'aktif', pihak: [], dok: {}, riwayat: [] };
       l.dok.forEach((k) => (b.dok[k] = { ada: false }));
       if (l.ppat) { b.ppat = {}; C.PPAT_STEPS.forEach((s) => (b.ppat[s.id] = { status: 'belum' })); }
-      riwayat(b, 'Berkas dibuat'); save(b); log('Buat berkas', b.nomor + ' ' + b.judul);
+      riwayat(b, 'Pekerjaan dibuat'); save(b); log('Buat pekerjaan', b.nomor + ' ' + b.judul);
       location.hash = '#/berkas/' + b.id;
     };
   }
@@ -121,7 +143,7 @@ window.AppViews = function (A) {
   function berkasDetail(b, tab) {
     if (!b || b.deleted) { setTitle('Berkas'); $('#view').innerHTML = '<div class="card empty">Berkas tidak ditemukan.</div>'; return; }
     const l = C.layanan(b.layanan), si = stageIx(b.tahap);
-    setTitle(b.judul, `<button class="btn" data-act="wa">Kabari klien (WA)</button><button class="btn" data-act="edit">Ubah</button>`);
+    setTitle(b.judul, `<button class="btn" data-act="wa">Kabari klien (WA)</button><button class="btn" data-act="status">Ubah status</button>${can('berkas.create') ? '<button class="btn" data-act="edit">Ubah</button>' : ''}`);
     const tabs = [['pihak', `Pihak (${(b.pihak || []).length})`], ['dokumen', `Dokumen (${docProgress(b).done}/${docProgress(b).total})`], ['akta', `Akta (${all('akta').filter((a) => a.berkasId === b.id).length})`], ...(b.ppat ? [['ppat', 'Tracking PPAT']] : []), ['keuangan', can('keuangan') ? 'Keuangan' : 'Tanda terima'], ['riwayat', 'Riwayat']];
     let body = '';
     if (tab === 'pihak') {
@@ -153,8 +175,8 @@ window.AppViews = function (A) {
       body = `<div class="card"><h3>Riwayat berkas</h3><ul class="tl">${(b.riwayat || []).slice().reverse().map((r) => `<li>${esc(r.teks)}<div class="when">${esc(userName(r.by))} · ${new Date(r.at).toLocaleString('id-ID')}</div></li>`).join('')}</ul>
         <form class="row" id="fNote"><input class="in" name="t" placeholder="Tambah catatan ke riwayat…" style="flex:1"><button class="btn">Tambah</button></form></div>`;
     }
-    $('#view').innerHTML = `<div class="card" style="margin-bottom:14px"><div class="row" style="margin-bottom:10px"><span class="mono muted">${esc(b.nomor)}</span><span class="b acc">${esc(l.label)}</span>${b.status !== 'aktif' ? `<span class="b ${b.status === 'selesai' ? 'ok' : 'bad'}">${b.status}</span>` : ''}<span class="sp"></span>
-      <span class="small muted">PIC <b>${esc(userName(b.pic))}</b> · masuk ${C.fmtDate(b.tanggal)} · target ${b.tenggat ? `<span class="${lateBerkas(b) ? 'b bad' : ''}">${C.fmtDate(b.tenggat)}</span>` : '-'}</span></div>
+    $('#view').innerHTML = `<div class="card" style="margin-bottom:14px"><div class="row" style="margin-bottom:10px"><span class="mono muted">${esc(b.nomor)}</span><span class="b acc">${esc(l.label)}</span>${skBadge(b)}<span class="sp"></span>
+      <span class="small muted">PIC <b>${esc(userName(b.pic))}</b>${(b.staf || []).length ? ` · staf ${esc(stafNames(b))}` : ''} · masuk ${C.fmtDate(b.tanggal)} · target ${b.tenggat ? `<span class="${lateBerkas(b) ? 'b bad' : ''}">${C.fmtDate(b.tenggat)}</span>` : '-'}</span></div>
       <div class="stepper">${C.STAGES.map((s, i) => `<div class="s ${i < si ? 'done' : i === si ? 'cur' : ''}" data-stage="${s.id}"><b>${i + 1}</b>${s.label}</div>`).join('')}</div>
       ${b.catatan ? `<p class="small" style="margin:10px 0 0">${esc(b.catatan)}</p>` : ''}</div>
       <div class="tabs">${tabs.map(([t, lb]) => `<button class="${t === tab ? 'on' : ''}" onclick="location.hash='#/berkas/${b.id}/${t}'">${lb}</button>`).join('')}</div>${body}`;
@@ -168,6 +190,7 @@ window.AppViews = function (A) {
       if (b.dok[btn.dataset.up]) b.dok[btn.dataset.up] = { ada: true, by: A.S.user.id, at: Date.now() };
       riwayat(b, `Unggah ${files.length} dokumen: ${C.DOK[btn.dataset.up] || 'lainnya'}`); save(b); log('Unggah dokumen', b.nomor); rerender();
     })));
+    if (!can('ppat')) $$('tr[data-ps] [data-k]', v).forEach((inp) => (inp.disabled = true));
     $$('tr[data-ps]', v).forEach((tr) => $$('[data-k]', tr).forEach((inp) => (inp.onchange = () => {
       const sid = tr.dataset.ps; b.ppat[sid] = b.ppat[sid] || {}; const old = b.ppat[sid].status;
       b.ppat[sid][inp.dataset.k] = inp.value;
@@ -189,6 +212,7 @@ window.AppViews = function (A) {
     $('#topAct').onclick = (e) => {
       const btn = e.target.closest('[data-act]'); if (!btn) return;
       if (btn.dataset.act === 'edit') editBerkas(b);
+      if (btn.dataset.act === 'status') statusBerkas(b);
       if (btn.dataset.act === 'wa') waStatus(b);
     };
     Object.assign(C.DOK, b.dokLabel || {});
@@ -199,16 +223,36 @@ window.AppViews = function (A) {
       ${to === 'selesai' ? '<label class="check"><input type="checkbox" name="close" checked> Tandai berkas selesai</label>' : ''}`, `<button class="btn" data-close>Batal</button><button class="btn pri" id="ok">Pindahkan</button>`, (sh) => {
       $('#ok', sh).onclick = () => {
         const d = formData(sh); const from = b.tahap; b.tahap = to;
-        if (to === 'selesai' && d.close) b.status = 'selesai';
+        if (to === 'selesai' && d.close) setStatus(b, 'selesai');
         riwayat(b, `Tahap: ${stageLabel(from)} → ${stageLabel(to)}${d.note ? ' — ' + d.note : ''}`); save(b); log('Pindah tahap', `${b.nomor} → ${stageLabel(to)}`); closeSheet(); rerender();
       };
     });
   }
   function editBerkas(b) {
-    openSheet('Ubah berkas', `<form id="f"><div class="fg">${field('judul', 'Judul', b.judul, { cls: 'full' })}${field('tenggat', 'Target selesai', b.tenggat, { type: 'date' })}${field('pic', 'PIC', b.pic, { type: 'select', options: userOpts() })}
-      ${field('telepon', 'No. WhatsApp klien', b.telepon)}${field('status', 'Status', b.status, { type: 'select', options: [['aktif', 'Aktif'], ['selesai', 'Selesai'], ['batal', 'Batal']] })}${field('catatan', 'Catatan', b.catatan, { type: 'textarea', cls: 'full' })}</div></form>`,
+    openSheet('Ubah pekerjaan', `<form id="f"><div class="fg">${field('judul', 'Judul', b.judul, { cls: 'full' })}${field('tenggat', 'Target selesai', b.tenggat, { type: 'date' })}${field('pic', 'PIC', b.pic, { type: 'select', options: userOpts() })}
+      ${field('telepon', 'No. WhatsApp klien', b.telepon)}${field('statusKerja', 'Status', C.statusKerja(b), { type: 'select', options: C.STATUS_KERJA.map((x) => [x.id, x.label]) })}
+      <div class="f full"><label>Staf yang ditugaskan</label><div class="row">${all('user').filter((u) => u.aktif !== false).map((u) => `<label class="check small"><input type="checkbox" data-staf="${u.id}" ${(b.staf || []).includes(u.id) ? 'checked' : ''}> ${esc(u.nama)}</label>`).join('')}</div></div>
+      ${field('catatan', 'Catatan', b.catatan, { type: 'textarea', cls: 'full' })}</div></form>`,
       `<button class="btn" data-close>Batal</button><button class="btn pri" id="ok">Simpan</button>`, (sh) => {
-        $('#ok', sh).onclick = () => { const d = formData($('#f', sh)); if (d.status !== b.status) riwayat(b, `Status berkas → ${d.status}`); Object.assign(b, d); save(b); log('Ubah berkas', b.nomor); closeSheet(); rerender(); };
+        $('#ok', sh).onclick = () => {
+          const d = formData($('#f', sh)); const staf = $$('[data-staf]', sh).filter((x) => x.checked).map((x) => x.dataset.staf);
+          setStatus(b, d.statusKerja); delete d.statusKerja;
+          if (staf.join() !== (b.staf || []).join()) riwayat(b, 'Penugasan: ' + (staf.map(userName).join(', ') || '—'));
+          Object.assign(b, d, { staf }); save(b); log('Ubah pekerjaan', b.nomor); closeSheet(); rerender();
+        };
+      });
+  }
+  function setStatus(b, k, note) {
+    if (!k || k === C.statusKerja(b) && b.statusKerja) return;
+    const from = C.statusKerjaLabel(C.statusKerja(b));
+    b.statusKerja = k; b.status = (C.STATUS_KERJA.find((x) => x.id === k) || {}).status || 'aktif';
+    b.statusLog = (b.statusLog || []).concat([{ at: Date.now(), by: A.S.user.id, dari: from, ke: k }]);
+    riwayat(b, `Status: ${from} → ${C.statusKerjaLabel(k)}${note ? ' — ' + note : ''}`);
+  }
+  function statusBerkas(b) {
+    openSheet('Ubah status pekerjaan', `${field('k', 'Status', C.statusKerja(b), { type: 'select', options: C.STATUS_KERJA.map((x) => [x.id, x.label]) })}${field('note', 'Catatan (opsional)', '')}`,
+      `<button class="btn" data-close>Batal</button><button class="btn pri" id="ok">Simpan</button>`, (sh) => {
+        $('#ok', sh).onclick = () => { const d = formData(sh); setStatus(b, d.k, d.note); save(b); log('Ubah status', `${b.nomor} → ${C.statusKerjaLabel(d.k)}`); closeSheet(); rerender(); };
       });
   }
   function waStatus(b) {
@@ -264,7 +308,7 @@ window.AppViews = function (A) {
   Views.pihak = function (id, sub) {
     if (id && id.startsWith('baru')) return editPihak(null, sub || 'orang');
     if (id) return editPihak(get(id.split('?')[0]));
-    setTitle('Data Pihak', `<a class="btn" href="#/pihak/baru/badan">+ Badan hukum</a><a class="btn pri" href="#/pihak/baru/orang">+ Orang</a>`);
+    setTitle('Data Klien', `<a class="btn" href="#/pihak/baru/badan">+ Badan hukum</a><a class="btn pri" href="#/pihak/baru/orang">+ Orang</a>`);
     const q = (localStorage.getItem('wn_pq') || '').toLowerCase();
     const ps = all('pihak').filter((p) => !q || (p.nama + ' ' + (p.nik || '') + ' ' + (p.npwp || '')).toLowerCase().includes(q)).sort((a, b) => a.nama.localeCompare(b.nama));
     const used = (pid) => all('berkas').filter((b) => (b.pihak || []).some((x) => x.pihakId === pid)).length;
@@ -278,13 +322,30 @@ window.AppViews = function (A) {
     ['nik', 'NIK', { attr: 'inputmode="numeric" maxlength="16"' }], ['nama', 'Nama lengkap'], ['tempatLahir', 'Tempat lahir'], ['tglLahir', 'Tanggal lahir', { type: 'date' }],
     ['jk', 'Jenis kelamin', { type: 'select', options: [['L', 'Laki-laki'], ['P', 'Perempuan']] }], ['statusKawin', 'Status perkawinan', { type: 'select', options: ['', 'BELUM KAWIN', 'KAWIN', 'CERAI HIDUP', 'CERAI MATI'] }],
     ['alamat', 'Alamat (jalan/kampung)', { cls: 'full' }], ['rt', 'RT'], ['rw', 'RW'], ['kelurahan', 'Kelurahan/Desa'], ['kecamatan', 'Kecamatan'], ['kabupaten', 'Kabupaten/Kota', { ph: 'KABUPATEN CIANJUR' }], ['provinsi', 'Provinsi'],
-    ['agama', 'Agama'], ['pekerjaan', 'Pekerjaan'], ['kewarganegaraan', 'Kewarganegaraan', { type: 'select', options: ['WNI', 'WNA'] }],
+    ['agama', 'Agama'], ['pekerjaan', 'Pekerjaan'], ['kewarganegaraan', 'Kewarganegaraan', { type: 'select', options: ['WNI', 'WNA'] }], ['paspor', 'No. paspor (WNA)'],
     ['kk', 'Nomor KK', { attr: 'inputmode="numeric" maxlength="16"' }], ['npwp', 'NPWP'], ['telepon', 'Telepon/WA'], ['email', 'Email'],
   ];
   const BADAN_F = [['nama', 'Nama badan (mis. PT MAJU JAYA)', { cls: 'full' }], ['bentuk', 'Bentuk', { type: 'select', options: ['PT', 'CV', 'Yayasan', 'Koperasi', 'Firma', 'Perkumpulan', 'Lainnya'] }], ['kedudukan', 'Tempat kedudukan'],
     ['alamat', 'Alamat', { cls: 'full' }], ['aktaNo', 'Nomor akta pendirian/terakhir'], ['aktaTgl', 'Tanggal akta', { type: 'date' }], ['aktaNotaris', 'Dibuat di hadapan notaris', { cls: 'full' }],
-    ['skNo', 'Nomor SK Kemenkum'], ['npwp', 'NPWP'], ['nib', 'NIB (OSS)'], ['telepon', 'Telepon']];
+    ['aktaUbahNo', 'Nomor akta perubahan terakhir'], ['aktaUbahTgl', 'Tanggal akta perubahan', { type: 'date' }],
+    ['skNo', 'Nomor SK Kemenkum'], ['npwp', 'NPWP'], ['nib', 'NIB (OSS)'], ['telepon', 'Telepon'], ['penanggungJawab', 'Penanggung jawab / kontak'],
+    ['pengurus', 'Pengurus & pemegang saham (satu per baris: nama — jabatan — saham)', { type: 'textarea', cls: 'full', rows: 4 }]];
 
+  function relasiOf(p) {
+    const own = (p.relasi || []).map((r) => ({ id: r.pihakId, hub: r.hubungan, own: true }));
+    const back = all('pihak').filter((x) => x.id !== p.id).flatMap((x) => (x.relasi || []).filter((r) => r.pihakId === p.id).map((r) => ({ id: x.id, hub: C.RELASI_BALIK[r.hubungan] || r.hubungan, own: false })));
+    return own.concat(back.filter((b) => !own.some((o) => o.id === b.id)));
+  }
+  function relasiBox(p) {
+    const rs = relasiOf(p);
+    const jobs = all('berkas').filter((b) => (b.pihak || []).some((x) => x.pihakId === p.id));
+    return `<hr><h3 style="font-size:14px">Hubungan dengan klien lain</h3>
+      ${rs.length ? `<table class="t small">${rs.map((r) => `<tr><td><span class="b acc">${esc(r.hub)}</span></td><td><a href="#/pihak/${r.id}">${esc(pname(r.id))}</a></td><td class="right">${r.own ? `<button class="btn sm ghost" data-act="relDel" data-rid="${r.id}">✕</button>` : '<span class="muted">dari data klien itu</span>'}</td></tr>`).join('')}</table>` : '<p class="small muted">Belum ada.</p>'}
+      <div class="row" style="margin-top:6px"><select class="in" id="relHub" style="width:auto">${C.RELASI.map((r) => `<option>${esc(r)}</option>`).join('')}</select>
+      <select class="in" id="relP" style="flex:1;min-width:160px"><option value="">— pilih klien —</option>${all('pihak').filter((x) => x.id !== p.id).sort((a, b) => a.nama.localeCompare(b.nama)).map((x) => `<option value="${x.id}">${esc(x.nama)}</option>`).join('')}</select>
+      <button class="btn sm" type="button" data-act="relAdd">+ Hubungkan</button></div>
+      <h3 style="font-size:14px;margin-top:14px">Riwayat pekerjaan (${jobs.length})</h3>${jobs.length ? `<table class="t small">${jobs.map((b) => `<tr><td class="mono nowrap"><a href="#/berkas/${b.id}">${esc(b.nomor)}</a></td><td>${esc(b.judul)}</td><td>${skBadge(b)}</td></tr>`).join('')}</table>` : '<p class="small muted">Belum ada.</p>'}`;
+  }
   function editPihak(p, jenis) {
     const isNew = !p; p = p || { jenis, kewarganegaraan: 'WNI' };
     const F = p.jenis === 'badan' ? BADAN_F : ORANG_F;
@@ -304,7 +365,8 @@ window.AppViews = function (A) {
       <div class="card"><h3>Data ${p.jenis === 'badan' ? 'badan hukum' : 'identitas'}</h3><div id="warn"></div>
         <form id="fP"><div class="fg">${F.map(([k, lb, o = {}]) => field(k, lb, p[k] || '', o)).join('')}</div>
         <div class="row"><a class="btn" href="${back ? '#/berkas/' + back : '#/pihak'}">Kembali</a>${!isNew && isN() ? '<button type="button" class="btn danger" data-act="del">Hapus</button>' : ''}<span class="sp"></span><button class="btn pri">Simpan</button></div></form>
-        ${p.jenis !== 'badan' ? `<hr><div class="small"><b>Pratinjau komparisi:</b><div class="paper" id="komp" style="padding:14px 16px;font-size:13.5px;max-height:none;margin-top:6px"></div></div>` : ''}</div></div>`;
+        ${p.jenis !== 'badan' ? `<hr><div class="small"><b>Pratinjau komparisi:</b><div class="paper" id="komp" style="padding:14px 16px;font-size:13.5px;max-height:none;margin-top:6px"></div></div>` : ''}
+        ${!isNew ? relasiBox(p) : ''}</div></div>`;
     const v = $('#view'), f = $('#fP', v);
     const showImg = (blob) => { const u = URL.createObjectURL(blob); $('#img', v).innerHTML = `<img src="${u}">`; };
     if (ktp) A.attachmentBlob(ktp).then(showImg).catch(() => {});
@@ -347,6 +409,8 @@ window.AppViews = function (A) {
       if (act === 'upKtp') pickFiles(async ([fl]) => setFile(fl), 'image/*');
       if (act === 'upDoc') pickFiles(async (fs) => { if (isNew) return toast('Simpan dulu, lalu unggah dokumen'); for (const fl of fs) await A.addAttachment(fl, { pihakId: p.id, dok: 'dokumen' }); rerender(); });
       if (act === 'ocr') runOcr('ktp');
+      if (act === 'relAdd') { const pid = $('#relP', v).value, hub = $('#relHub', v).value; if (!pid) return toast('Pilih klien'); p.relasi = (p.relasi || []).filter((r) => r.pihakId !== pid).concat([{ pihakId: pid, hubungan: hub }]); save(p); log('Hubungkan klien', `${p.nama} — ${hub} — ${pname(pid)}`); rerender(); }
+      if (act === 'relDel') { p.relasi = (p.relasi || []).filter((r) => r.pihakId !== b.dataset.rid); save(p); rerender(); }
       if (act === 'ocrKk') pickFiles(async ([fl]) => { await ocrFile(fl, 'kk'); if (!isNew) await A.addAttachment(fl, { pihakId: p.id, dok: 'kk' }); }, 'image/*');
       if (act === 'ocrNpwp') pickFiles(async ([fl]) => { await ocrFile(fl, 'npwp'); if (!isNew) await A.addAttachment(fl, { pihakId: p.id, dok: 'npwp' }); }, 'image/*');
       if (act === 'del') {

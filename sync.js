@@ -187,6 +187,30 @@
     return id;
   }
 
+  /* ---------- Format untuk Claude (tidak terenkripsi): Assist Notaris/08_FORMAT_CLAUDE/<jenis>/<nama> ---------- */
+  const FMT_DIR = '08_FORMAT_CLAUDE';
+  async function formatDir(jenis) {
+    const root = await ensure(FOLDER_NAME, 'application/vnd.google-apps.folder', null, K.folder);
+    const base = await ensure(FMT_DIR, 'application/vnd.google-apps.folder', root, 'wn_fmt_dir');
+    if (!LS.getItem('wn_fmt_readme')) {
+      const txt = 'Folder ini berisi contoh format (template akta, laporan MPD/PPAT, kop, dll.) yang diunggah dari Assist Notaris\nuntuk dibaca Claude dan dipasang sebagai template/laporan di aplikasi.\nIsi folder ini TIDAK dienkripsi. Samarkan data klien sebelum mengunggah.\n';
+      const q = `name='BACA-SAYA.txt' and '${base}' in parents and trashed=false`;
+      const has = ((await j(`${D}?q=${encodeURIComponent(q)}&fields=files(id)&spaces=drive`)).files || [])[0];
+      if (!has) { const m = await j(`${D}?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'BACA-SAYA.txt', parents: [base], mimeType: 'text/plain' }) }); await api(`${U}/${m.id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'text/plain' }, body: txt }); }
+      LS.setItem('wn_fmt_readme', '1');
+    }
+    return ensure(jenis, 'application/vnd.google-apps.folder', base, 'wn_fmt_' + jenis.replace(/\W+/g, '_'));
+  }
+  async function putFormat(jenis, name, blob) {
+    await getToken(true);
+    const dir = await formatDir(jenis);
+    const mime = blob.type || 'application/octet-stream';
+    const meta = await j(`${D}?fields=id,webViewLink`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, parents: [dir], mimeType: mime }) });
+    await api(`${U}/${meta.id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': mime }, body: blob });
+    return meta;
+  }
+  async function trashFile(id) { await getToken(true); await api(`${D}/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); }
+
   /* ---------- Berbagi folder kantor ke akun Google lain ---------- */
   async function rootFolder() { return ensure(FOLDER_NAME, 'application/vnd.google-apps.folder', null, K.folder); }
   async function listShares() {
@@ -218,5 +242,5 @@
   }
   const warmup = () => (isConnected() ? loadGsi().catch(() => {}) : Promise.resolve());
 
-  window.DriveSync = { listShares, share, unshare, whoami, K, clientId, isConnected, hasToken, lastSync, connect, disconnect, sync, fetchHeader, putAttachment, getAttachment, putPdf, refreshToken, warmup, getToken };
+  window.DriveSync = { listShares, share, unshare, whoami, K, clientId, isConnected, hasToken, lastSync, connect, disconnect, sync, fetchHeader, putAttachment, getAttachment, putPdf, putFormat, trashFile, refreshToken, warmup, getToken };
 })();

@@ -1,4 +1,26 @@
-# Assist Notaris — Panduan Pemasangan (Fase 1)
+# Assist Notaris — Panduan Pemasangan
+
+## Yang baru di Fase 3
+- **Peran baru:** Notaris, Asisten Notaris, Admin, Staff. Peran lama (staf akta, staf PPAT, keuangan) otomatis dianggap Asisten/Admin.
+- **Izin khusus per orang:** Pengaturan → Pengguna & peran → Ubah → bagian "Izin khusus" (hanya notaris).
+- **Admin** hanya melihat invoice & pembayaran; laporan keuangan dan titipan pajak perlu izin "Laporan keuangan & titipan pajak".
+- **Nomor pekerjaan JOB/YYYY/NNNN.** Kalau dua perangkat membuat nomor yang sama saat offline, nomor yang dibuat belakangan diganti otomatis setelah sinkron (tercatat di riwayat).
+- **7 status pekerjaan** (Baru, Menunggu dokumen, Dalam proses, Ditunda, Selesai, Sudah diserahkan, Dibatalkan) dan **penugasan staf**.
+- **Dasbor per peran**, termasuk "Tugas saya" untuk staff.
+- **Data klien:** paspor (WNA), akta perubahan, pengurus/pemegang saham, **hubungan antarklien**, dan riwayat pekerjaan per klien.
+- **Tarif layanan** (Pengaturan → Tarif layanan): harga otomatis terisi di invoice.
+- **Format untuk Claude:** menu baru untuk mengunggah contoh format ke Drive `Assist Notaris/08_FORMAT_CLAUDE/<jenis>` (tidak dienkripsi), lalu minta Claude membacanya.
+- Nomor akta notaris kembali ke 1 setiap bulan (dikonfirmasi notaris).
+
+## Pindah Drive kantor ke databasenotarislina@gmail.com
+1. Unduh cadangan: Pengaturan → Keamanan & cadangan → **Unduh cadangan (.anx)**.
+2. Pengaturan → Sinkron Drive → **Putuskan**, lalu **Hubungkan Google Drive** dan login dengan **databasenotarislina@gmail.com**. Data kantor terunggah ke Drive akun itu.
+3. Di bagian "Akun Google yang memakai kantor ini", **Bagikan akses** ke Gmail notaris (notppateshokam@gmail.com) dan ke widempatelier@gmail.com (agar Claude bisa membaca folder format).
+4. Di perangkat lain: Putuskan lalu Hubungkan lagi dengan akun yang sudah diberi akses.
+
+---
+
+# Panduan pemasangan awal (Fase 1)
 
 Isi Fase 1:
 - Kantor terenkripsi dengan kode pemulihan

@@ -332,13 +332,76 @@
     { id: 'daftar', label: 'Pendaftaran / balik nama', instansi: 'BPN' },
     { id: 'serah', label: 'Sertifikat diserahkan', instansi: 'Kantor' },
   ];
+  /* ---------- Peran & izin (RPD v1.1) ---------- */
+  const PERMS = [
+    ['berkas', 'Lihat pekerjaan & update progres/checklist'], ['berkas.create', 'Buat & ubah pekerjaan'], ['pihak', 'Data klien'],
+    ['akta', 'Akta & draf'], ['protokol', 'Repertorium & klapper'], ['ppat', 'Ubah tracking PPAT'], ['ppat.view', 'Lihat tracking PPAT'],
+    ['keuangan', 'Lihat invoice & kwitansi'], ['inv.create', 'Buat invoice / kwitansi'], ['inv.edit', 'Ubah invoice / kwitansi'], ['pay.record', 'Catat pembayaran'],
+    ['fin.report', 'Laporan keuangan & titipan pajak'], ['format', 'Unggah format untuk Claude'], ['tarif', 'Kelola tarif layanan'], ['users', 'Kelola pengguna (selain notaris)'],
+  ];
   const ROLES = {
     notaris: { label: 'Notaris / PPAT', can: ['*'] },
-    akta: { label: 'Staf akta', can: ['dash', 'berkas', 'pihak', 'akta', 'protokol', 'ppat.view'] },
-    ppat: { label: 'Staf PPAT', can: ['dash', 'berkas', 'pihak', 'akta', 'ppat', 'protokol'] },
-    keuangan: { label: 'Keuangan', can: ['dash', 'berkas', 'keuangan'] },
+    asisten: { label: 'Asisten Notaris', can: ['dash', 'berkas', 'berkas.create', 'pihak', 'akta', 'protokol', 'ppat', 'ppat.view', 'format'] },
+    admin: { label: 'Admin', can: ['dash', 'berkas', 'berkas.create', 'pihak', 'ppat.view', 'keuangan', 'inv.create', 'inv.edit', 'pay.record', 'format', 'tarif', 'users'] },
+    staff: { label: 'Staff', can: ['dash', 'berkas', 'ppat.view'] },
   };
-  const can = (user, perm) => !!user && (ROLES[user.peran] || { can: [] }).can.some((c) => c === '*' || c === perm || perm.startsWith(c + '.'));
+  /* peran lama dari Fase 1–2 tetap berjalan */
+  const LEGACY = { akta: 'asisten', ppat: 'asisten', keuangan: 'admin' };
+  const roleOf = (user) => (user ? (ROLES[user.peran] ? user.peran : LEGACY[user.peran] || 'staff') : null);
+  const roleLabel = (peran) => (ROLES[peran] || ROLES[LEGACY[peran]] || { label: peran || '-' }).label;
+  const IMPLIES = { ppat: ['ppat.view'], 'inv.create': ['keuangan'], 'inv.edit': ['keuangan'], 'pay.record': ['keuangan'], 'fin.report': ['keuangan'], 'berkas.create': ['berkas'] };
+  function can(user, perm) {
+    if (!user) return false;
+    const r = roleOf(user);
+    if (r === 'notaris') return true;
+    const own = new Set(ROLES[r].can);
+    const iz = user.izin || {};
+    for (const [k, v] of Object.entries(iz)) { if (v === true) own.add(k); if (v === false) own.delete(k); }
+    for (const k of Array.from(own)) (IMPLIES[k] || []).forEach((x) => own.add(x));
+    return own.has(perm);
+  }
+
+  /* ---------- Nomor pekerjaan JOB/YYYY/NNNN ---------- */
+  function nextJobNumber(berkas, tanggal) {
+    const y = String(tanggal || isoDate()).slice(0, 4);
+    const re = new RegExp('^JOB/' + y + '/(\\d+)$');
+    const n = berkas.filter((b) => !b.deleted).reduce((m, b) => { const x = re.exec(b.nomor || ''); return x ? Math.max(m, +x[1]) : m; }, 0) + 1;
+    return `JOB/${y}/${pad(n, 4)}`;
+  }
+  /** Setelah sinkron: bila dua perangkat membuat nomor JOB yang sama, yang dibuat belakangan diberi nomor baru. */
+  function dedupeJobNumbers(berkas) {
+    const live = berkas.filter((b) => !b.deleted && /^JOB\//.test(b.nomor || ''));
+    const seen = new Map(), changes = [];
+    live.slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || String(a.id).localeCompare(String(b.id))).forEach((b) => {
+      if (!seen.has(b.nomor)) { seen.set(b.nomor, b); return; }
+      const nomor = nextJobNumber(live.concat(changes.map((c) => ({ nomor: c.nomor }))), String(b.nomor).slice(4, 8) + '-01-01');
+      changes.push({ id: b.id, dari: b.nomor, nomor });
+    });
+    return changes;
+  }
+
+  /* ---------- Status pekerjaan (7) ---------- */
+  const STATUS_KERJA = [
+    { id: 'baru', label: 'Baru', status: 'aktif' },
+    { id: 'dokumen', label: 'Menunggu dokumen', status: 'aktif' },
+    { id: 'proses', label: 'Dalam proses', status: 'aktif' },
+    { id: 'tunda', label: 'Ditunda', status: 'aktif' },
+    { id: 'selesai', label: 'Selesai', status: 'selesai' },
+    { id: 'serah', label: 'Sudah diserahkan', status: 'selesai' },
+    { id: 'batal', label: 'Dibatalkan', status: 'batal' },
+  ];
+  const statusKerja = (b) => b.statusKerja || (b.status === 'selesai' ? 'selesai' : b.status === 'batal' ? 'batal' : 'proses');
+  const statusKerjaLabel = (id) => (STATUS_KERJA.find((s) => s.id === id) || {}).label || id;
+
+  /* ---------- Hubungan antarklien ---------- */
+  const RELASI = ['Suami/istri', 'Orang tua', 'Anak', 'Ahli waris', 'Pewaris', 'Pengurus perusahaan', 'Pemegang saham', 'Pemberi kuasa', 'Penerima kuasa', 'Penjual', 'Pembeli', 'Pihak terkait'];
+  const RELASI_BALIK = { 'Orang tua': 'Anak', Anak: 'Orang tua', 'Ahli waris': 'Pewaris', Pewaris: 'Ahli waris', 'Pemberi kuasa': 'Penerima kuasa', 'Penerima kuasa': 'Pemberi kuasa', Penjual: 'Pembeli', Pembeli: 'Penjual' };
+
+  /* ---------- Jenis format yang dibaca Claude ---------- */
+  const FORMAT_JENIS = [
+    ['akta', 'Template akta (draf Word)'], ['mpd', 'Laporan bulanan MPD'], ['ppat', 'Laporan bulanan PPAT'], ['wasiat', 'Laporan daftar wasiat'],
+    ['kop', 'Kop surat & logo'], ['invoice', 'Invoice / kwitansi'], ['lain', 'Format lain'],
+  ];
 
   /* ---------- Sinkron: gabung per id, updatedAt terbaru menang ---------- */
   function mergeRecords(local, remote) {
@@ -360,6 +423,7 @@
     terbilang, rupiahHuruf, tanggalHuruf, tanggalLahirHuruf, hariDari, jamHuruf, usia,
     parseNik, parseKtpText, parseNpwpText, checkPerson, titleCase, sebutan, alamatLengkap, komparisi, personVars,
     renderTemplate, buildContext, nextAktaNumber, repertorium, nextBerkasNumber,
-    STAGES, DOK, LAYANAN, layanan, PPAT_STEPS, ROLES, can, mergeRecords,
+    STAGES, DOK, LAYANAN, layanan, PPAT_STEPS, ROLES, PERMS, LEGACY, roleOf, roleLabel, can, mergeRecords,
+    nextJobNumber, dedupeJobNumbers, STATUS_KERJA, statusKerja, statusKerjaLabel, RELASI, RELASI_BALIK, FORMAT_JENIS,
   };
 });
