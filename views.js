@@ -537,7 +537,7 @@ window.AppViews = function (A) {
     return { text, missing: [...missing].filter((m) => m !== 'akta.nomor' && !/_huruf$/.test(m)) };
   }
   const warnHtml = (missing, warns) => (missing.length || warns.length ? `<div class="warnbox" style="margin-bottom:10px">${missing.length ? `<b>${missing.length} isian masih kosong</b> (disorot kuning): ${missing.filter((m) => !/_huruf$/.test(m)).map(esc).join(', ')}<br>` : ''}${warns.length ? `<b>Periksa data pihak:</b><ul>${warns.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}</div>` : '<div class="okbox" style="margin-bottom:10px">Semua isian terisi dan data pihak konsisten.</div>');
-  const docOpts = () => { const k = kantor(); return { page: k.kertas || 'A4', left: k.marginKiri || 7, right: k.marginKanan || 0.75, font: k.hurufAkta || 'Courier New', size: k.ukuranHuruf || 12, spacing: k.spasi || '1.5', dash: k.garisAkhir !== 'tidak' }; };
+  const docOpts = () => { const k = kantor(); return { page: k.kertas || 'A3', left: k.marginKiri || 7, right: k.marginKanan || 0.75, font: k.hurufAkta || 'Courier New', size: k.ukuranHuruf || 12, spacing: k.spasi || '1.5', dash: k.garisAkhir !== 'tidak' }; };
   const paperHtml = (text) => window.Docx.preview(text, docOpts()).html;
 
   function aktaEditor(a) {
@@ -624,7 +624,7 @@ window.AppViews = function (A) {
   function printAkta(a) {
     const r = aktaText(a); const w = window.open('', '_blank');
     const o = docOpts();
-    w.document.write(`<html><head><title>${esc(a.judul)}</title><style>@page{size:${o.page === 'F4' ? '215mm 330mm' : 'A4'};margin:20mm ${o.right}cm 15mm ${o.left}cm}body{margin:0;font-family:"Courier New",Courier,monospace;font-size:${o.size}pt;line-height:${o.spacing};white-space:pre}mark{background:#ff0}</style></head><body>${paperHtml(r.text)}</body></html>`);
+    w.document.write(`<html><head><title>${esc(a.judul)}</title><style>@page{size:${o.page === 'F4' ? '215mm 330mm' : o.page === 'A3' ? 'A3' : 'A4'};margin:20mm ${o.right}cm 15mm ${o.left}cm}body{margin:0;font-family:"Courier New",Courier,monospace;font-size:${o.size}pt;line-height:${o.spacing};white-space:pre}mark{background:#ff0}</style></head><body>${paperHtml(r.text)}</body></html>`);
     w.document.close(); setTimeout(() => w.print(), 300); log('Cetak akta', a.judul);
   }
 

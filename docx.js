@@ -70,7 +70,7 @@
   const IND = 426; // langkah indentasi (twip) ≈ 0,75 cm, seperti akta asli
   const cmTw = (v, d) => Math.round((parseFloat(String(v == null ? '' : v).replace(',', '.')) || d) * 567);
   function geometry(opts) {
-    const pg = opts.page === 'F4' ? { w: 12190, h: 18710 } : { w: 11906, h: 16838 };
+    const pg = opts.page === 'F4' ? { w: 12190, h: 18710 } : opts.page === 'A3' ? { w: 16838, h: 23811 } : { w: 11906, h: 16838 };
     const left = cmTw(opts.left, 7), right = cmTw(opts.right, 0.75);
     return { pg, left, right, top: cmTw(opts.top, 2.3), bottom: cmTw(opts.bottom, 1.5), width: pg.w - left - right };
   }
