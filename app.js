@@ -69,7 +69,7 @@
   /* ---------- Update otomatis ke semua perangkat ----------
      Setiap rilis menaikkan version.json. Aplikasi mengecek tiap 2 menit & saat dibuka; bila ada versi baru,
      service worker diperbarui lalu halaman dimuat ulang sendiri. Pengguna yang sedang masuk tetap masuk (tanpa PIN ulang). */
-  const APP_VERSION = 15;
+  const APP_VERSION = 16;
   let updPending = false;
   async function checkUpdate() {
     try {
@@ -281,7 +281,7 @@
   ];
   function startShell() {
     gate.innerHTML = ''; shell.hidden = false;
-    { const kk = get('kantor'); if (kk && !kk.kertasV2 && S.user && S.user.peran === 'notaris') { kk.kertas = 'A3'; kk.kertasV2 = true; save(kk, { quiet: true }); } }
+    { const kk = get('kantor'); if (kk && !kk.kertasV3 && S.user && S.user.peran === 'notaris') { kk.kertas = 'A3B'; kk.kertasV3 = true; save(kk, { quiet: true }); } }
     const k = kantor(); $('#kantorNama').textContent = k.namaNotaris || 'Kantor Notaris'; $('#kantorSub').textContent = 'Notaris · ' + (k.kedudukan || '');
     $('#meBtn').innerHTML = `<span class="av" style="width:26px;height:26px;font-size:11px">${esc(initials(S.user.nama))}</span><span style="flex:1">${esc(S.user.nama)}<br><span style="opacity:.6;font-size:11px">${esc(C.roleLabel(S.user.peran))} · Keluar</span></span>`;
     $('#meBtn').onclick = logout;
@@ -440,7 +440,7 @@
       ${field('zona', 'Zona waktu', k.zona || 'WIB', { type: 'select', options: ['WIB', 'WITA', 'WIT'] })}${field('lockMin', 'Kunci otomatis setelah (menit)', k.lockMin || 10, { type: 'number' })}
       ${field('saksi1', 'Saksi tetap 1 (nama lengkap)', k.saksi1)}${field('saksi2', 'Saksi tetap 2 (nama lengkap)', k.saksi2)}
       ${field('wilayahNotaris', 'Wilayah jabatan notaris', k.wilayahNotaris, { ph: 'mis. Provinsi Kalimantan Barat' })}${field('gelarSingkat', 'Gelar singkat (tanda tangan)', k.gelarSingkat, { ph: 'mis. S.H., M.Kn.' })}
-      ${field('kertas', 'Kertas akta (Word & cetak)', k.kertas || 'A3', { type: 'select', options: [['A3', 'A3 (29,7 × 42 cm) — kertas akta'], ['F4', 'F4 / Folio (21,5 × 33 cm)'], ['A4', 'A4 (21 × 29,7 cm)']] })}${field('hurufAkta', 'Huruf akta', k.hurufAkta || 'Courier New', { type: 'select', options: ['Courier New', 'Times New Roman', 'Bookman Old Style', 'Arial'] })}
+      ${field('kertas', 'Kertas akta (ekspor Word)', k.kertas || 'A3B', { type: 'select', options: [['A3B', 'A3 booklet — dilipat jadi halaman A4 (kertas akta)'], ['A3', 'A3 utuh (29,7 × 42 cm)'], ['F4', 'F4 / Folio (21,5 × 33 cm)'], ['A4', 'A4 (21 × 29,7 cm)']], hint: 'A3 booklet: di Word otomatis memakai Tata Letak → Beberapa halaman: Lipatan buku. Cetak bolak-balik di kertas A3, lalu lipat dua.' })}${field('hurufAkta', 'Huruf akta', k.hurufAkta || 'Courier New', { type: 'select', options: ['Courier New', 'Times New Roman', 'Bookman Old Style', 'Arial'] })}
       ${field('marginKiri', 'Margin kiri akta (cm)', k.marginKiri || '7', { hint: 'Format kantor: 7 cm' })}${field('marginKanan', 'Margin kanan akta (cm)', k.marginKanan || '0.75')}
       ${field('ukuranHuruf', 'Ukuran huruf (pt)', k.ukuranHuruf || '12')}${field('spasi', 'Spasi baris', k.spasi || '1.5', { type: 'select', options: [['1', '1'], ['1.15', '1,15'], ['1.5', '1,5'], ['2', '2']] })}
       ${field('garisAkhir', 'Garis "-----" di akhir paragraf', k.garisAkhir || 'ya', { type: 'select', options: [['ya', 'Ya, sampai tepi kanan'], ['tidak', 'Tidak']] })}

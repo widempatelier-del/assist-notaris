@@ -70,9 +70,10 @@
   const IND = 426; // langkah indentasi (twip) ≈ 0,75 cm, seperti akta asli
   const cmTw = (v, d) => Math.round((parseFloat(String(v == null ? '' : v).replace(',', '.')) || d) * 567);
   function geometry(opts) {
-    const pg = opts.page === 'F4' ? { w: 12190, h: 18710 } : opts.page === 'A3' ? { w: 16838, h: 23811 } : { w: 11906, h: 16838 };
+    // A3B = A3 booklet (lipat buku): lembar A3 mendatar, tiap halaman akta seukuran A4 tegak; margin kiri = sisi dalam (jilid)
+    const pg = opts.page === 'F4' ? { w: 12190, h: 18710 } : opts.page === 'A3' ? { w: 16838, h: 23811 } : opts.page === 'A3B' ? { w: 23811, h: 16838, book: true } : { w: 11906, h: 16838 };
     const left = cmTw(opts.left, 7), right = cmTw(opts.right, 0.75);
-    return { pg, left, right, top: cmTw(opts.top, 2.3), bottom: cmTw(opts.bottom, 1.5), width: pg.w - left - right };
+    return { pg, left, right, top: cmTw(opts.top, 2.3), bottom: cmTw(opts.bottom, 1.5), width: (pg.book ? Math.floor(pg.w / 2) : pg.w) - left - right };
   }
   const KVW = 16 * 144; // lebar label 16 huruf
   function indentOf(b) {
@@ -114,17 +115,18 @@
     const blocks = parse(text);
     const body = blocks.map((b) => paraXml(b, g, o)).join('');
     const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
-    const sect = `<w:sectPr>${opts.pageNumbers === false ? '' : '<w:footerReference w:type="default" r:id="rId2"/>'}<w:pgSz w:w="${g.pg.w}" w:h="${g.pg.h}"/><w:pgMar w:top="${g.top}" w:right="${g.right}" w:bottom="${g.bottom}" w:left="${g.left}" w:header="708" w:footer="400" w:gutter="0"/></w:sectPr>`;
+    const sect = `<w:sectPr>${opts.pageNumbers === false ? '' : '<w:footerReference w:type="default" r:id="rId2"/>'}<w:pgSz w:w="${g.pg.w}" w:h="${g.pg.h}"${g.pg.book ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${g.top}" w:right="${g.right}" w:bottom="${g.bottom}" w:left="${g.left}" w:header="708" w:footer="400" w:gutter="0"/></w:sectPr>`;
     const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body}${sect}</w:body></w:document>`;
     const footer = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${W}><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r>${rpr({ font: 'Times New Roman' }, 20)}<w:fldChar w:fldCharType="begin"/></w:r><w:r>${rpr({ font: 'Times New Roman' }, 20)}<w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r>${rpr({ font: 'Times New Roman' }, 20)}<w:fldChar w:fldCharType="separate"/></w:r><w:r>${rpr({ font: 'Times New Roman' }, 20)}<w:t>1</w:t></w:r><w:r>${rpr({ font: 'Times New Roman' }, 20)}<w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`;
     const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${o.font}" w:hAnsi="${o.font}" w:cs="${o.font}"/><w:sz w:val="${o.size * 2}"/><w:szCs w:val="${o.size * 2}"/><w:lang w:val="id-ID"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>${spacing(o.line)}</w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`;
     return zip([
-      { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>' },
+      { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>' },
       { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>' },
-      { name: 'word/_rels/document.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>' },
+      { name: 'word/_rels/document.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>' },
       { name: 'word/document.xml', data: doc },
       { name: 'word/styles.xml', data: styles },
       { name: 'word/footer1.xml', data: footer },
+      { name: 'word/settings.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:defaultTabStop w:val="720"/>${g.pg.book ? '<w:bookFoldPrinting/>' : ''}<w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>` },
     ]);
   }
 

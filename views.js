@@ -537,7 +537,7 @@ window.AppViews = function (A) {
     return { text, missing: [...missing].filter((m) => m !== 'akta.nomor' && !/_huruf$/.test(m)) };
   }
   const warnHtml = (missing, warns) => (missing.length || warns.length ? `<div class="warnbox" style="margin-bottom:10px">${missing.length ? `<b>${missing.length} isian masih kosong</b> (disorot kuning): ${missing.filter((m) => !/_huruf$/.test(m)).map(esc).join(', ')}<br>` : ''}${warns.length ? `<b>Periksa data pihak:</b><ul>${warns.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}</div>` : '<div class="okbox" style="margin-bottom:10px">Semua isian terisi dan data pihak konsisten.</div>');
-  const docOpts = () => { const k = kantor(); return { page: k.kertas || 'A3', left: k.marginKiri || 7, right: k.marginKanan || 0.75, font: k.hurufAkta || 'Courier New', size: k.ukuranHuruf || 12, spacing: k.spasi || '1.5', dash: k.garisAkhir !== 'tidak' }; };
+  const docOpts = () => { const k = kantor(); return { page: k.kertas || 'A3B', left: k.marginKiri || 7, right: k.marginKanan || 0.75, font: k.hurufAkta || 'Courier New', size: k.ukuranHuruf || 12, spacing: k.spasi || '1.5', dash: k.garisAkhir !== 'tidak' }; };
   const paperHtml = (text) => window.Docx.preview(text, docOpts()).html;
 
   function aktaEditor(a) {
