@@ -172,7 +172,7 @@ window.AppViews = function (A) {
     }
     if (tab === 'akta') {
       const as = all('akta').filter((a) => a.berkasId === b.id);
-      body = `<div class="card"><h3>Akta dalam berkas ini<span class="sp"></span><button class="btn sm pri" data-act="aNew">+ Buat draf akta</button></h3>${as.length ? `<table class="t"><tr><th>Judul</th><th>Template</th><th>Tanggal</th><th>Nomor</th><th>Status</th></tr>${as.map((a) => `<tr class="click" data-akta="${a.id}"><td><b>${esc(a.judul)}</b></td><td class="small">${esc((tplById(a.templateId) || {}).nama || '-')}</td><td>${C.fmtDate(a.tanggal)}</td><td class="mono">${esc(a.nomor || '-')}</td><td>${badgeAkta(a.status)}</td></tr>`).join('')}</table>` : '<div class="empty">Belum ada draf akta.</div>'}</div>`;
+      body = `<div class="card"><h3>Akta dalam berkas ini<span class="sp"></span><button class="btn sm pri" data-act="aNew">+ Buat draf akta</button></h3>${as.length ? `<table class="t"><tr><th>Judul</th><th>Template</th><th>Tanggal</th><th>Nomor</th><th>Status</th><th></th></tr>${as.map((a) => `<tr class="click" data-akta="${a.id}"><td><b>${esc(a.judul)}</b></td><td class="small">${esc((tplById(a.templateId) || {}).nama || '-')}</td><td>${C.fmtDate(a.tanggal)}</td><td class="mono">${esc(a.nomor || '-')}</td><td>${badgeAkta(a.status)}</td><td class="right">${canDelDraf(a) ? `<button class="btn sm ghost" title="Hapus draf" data-act="aDel" data-id="${a.id}">✕</button>` : ''}</td></tr>`).join('')}</table>` : '<div class="empty">Belum ada draf akta.</div>'}</div>`;
     }
     if (tab === 'ppat') {
       body = `<div class="card tw"><h3>Tracking PPAT per instansi</h3><table class="t"><tr><th>Tahap</th><th>Instansi</th><th>Status</th><th>Masuk</th><th>Target</th><th>Selesai</th><th>No. berkas instansi</th><th>Catatan</th></tr>
@@ -194,7 +194,7 @@ window.AppViews = function (A) {
       <div class="tabs">${tabs.map(([t, lb]) => `<button class="${t === tab ? 'on' : ''}" onclick="location.hash='#/berkas/${b.id}/${t}'">${lb}</button>`).join('')}</div>${body}`;
     const v = $('#view');
     $$('[data-stage]', v).forEach((el) => (el.onclick = () => moveStage(b, el.dataset.stage)));
-    $$('[data-akta]', v).forEach((el) => (el.onclick = () => (location.hash = '#/akta/' + el.dataset.akta)));
+    $$('[data-akta]', v).forEach((el) => (el.onclick = (e) => { if (e.target.closest('[data-act]')) return; location.hash = '#/akta/' + el.dataset.akta; }));
     $$('[data-lv]', v).forEach((el) => (el.onclick = (e) => { e.preventDefault(); viewLampiran(get(el.dataset.lv)); }));
     $$('[data-dk]', v).forEach((cb) => (cb.onchange = () => { b.dok[cb.dataset.dk] = { ada: cb.checked, by: A.S.user.id, at: Date.now() }; save(b); rerender(); }));
     $$('[data-up]', v).forEach((btn) => (btn.onclick = () => pickFiles(async (files) => {
@@ -220,6 +220,7 @@ window.AppViews = function (A) {
       if (act === 'pAdd') addPihakToBerkas(b);
       if (act === 'pDel') { const bp = b.pihak[+btn.dataset.i]; if (confirm('Lepas pihak ini dari berkas? (data pihak tetap ada)')) { b.pihak.splice(+btn.dataset.i, 1); riwayat(b, `Lepas pihak ${pname(bp.pihakId)}`); save(b); rerender(); } }
       if (act === 'aNew') newAkta(b);
+      if (act === 'aDel') { const ak = get(btn.dataset.id); if (ak) hapusDraf(ak); }
       if (act === 'dokAdd') openSheet('Tambah dokumen yang diperlukan', `${field('t', 'Nama dokumen', '', { ph: 'mis. Surat roya dari bank' })}`, `<button class="btn" data-close>Batal</button><button class="btn pri" id="ok">Tambah</button>`, (sh) => {
         $('#ok', sh).onclick = () => { const t = $('[name=t]', sh).value.trim(); if (!t) return toast('Isi nama dokumen'); const k = 'x' + C.uid().slice(-5); C.DOK[k] = t; b.dokLabel = Object.assign({}, b.dokLabel, { [k]: t }); b.dok[k] = { ada: false }; riwayat(b, 'Tambah dokumen yang diperlukan: ' + t); save(b); closeSheet(); rerender(); };
       });
@@ -462,6 +463,20 @@ window.AppViews = function (A) {
     $('#st').onchange = (e) => { localStorage.setItem('wn_ast', e.target.value); rerender(); };
     $$('[data-go]').forEach((el) => (el.onclick = () => (location.hash = '#/akta/' + el.dataset.go)));
   };
+  /* Hapus draf: hanya untuk akta yang BELUM bernomor (draf / menunggu review), oleh notaris atau asisten (izin akta). */
+  const canDelDraf = (a) => (a.status === 'draf' || a.status === 'review') && !a.nomor && (isN() || (can('akta') && a.status === 'draf'));
+  function hapusDraf(a, after) {
+    if (!canDelDraf(a)) return toast('Draf ini tidak bisa dihapus');
+    openSheet('Hapus draf akta', `<p>Hapus draf <b>${esc(a.judul)}</b>?</p><p class="small muted">Draf yang dihapus hilang dari daftar akta di semua perangkat. Akta yang sudah bernomor tidak bisa dihapus, hanya dibatalkan. Penghapusan tercatat di riwayat pekerjaan dan log audit.</p>${field('alasan', 'Alasan (opsional)', '', { ph: 'mis. salah pilih template' })}`,
+      `<button class="btn" data-close>Batal</button><button class="btn danger" id="ok">Hapus draf</button>`, (sh) => {
+        $('#ok', sh).onclick = () => {
+          const al = $('[name=alasan]', sh).value.trim();
+          A.remove(a); const bb = get(a.berkasId);
+          if (bb) { riwayat(bb, `Draf "${a.judul}" dihapus${al ? ' — ' + al : ''}`); save(bb); }
+          log('Hapus draf akta', `${a.judul}${al ? ' · ' + al : ''}`); closeSheet(); toast('Draf dihapus'); if (after) after(); else rerender();
+        };
+      });
+  }
   function newAkta(b) {
     const ts = templates(); const def = C.layanan(b.layanan).template;
     openSheet('Buat draf akta', `${field('tpl', 'Template', def || ts[0].id, { type: 'select', options: ts.map((t) => [t.id, t.nama + (t.builtin ? '' : ' (kantor)')]) })}
@@ -538,6 +553,8 @@ window.AppViews = function (A) {
     if (a.status === 'draf' && !isN()) acts.push(`<button class="btn acc" data-act="ajukan">Ajukan review notaris</button>`);
     if ((a.status === 'draf' || a.status === 'review') && isN()) acts.push(`${a.status === 'review' ? '<button class="btn" data-act="kembali">Kembalikan ke staf</button>' : ''}<button class="btn ok" data-act="final">Setujui &amp; beri nomor</button>`);
     if (a.status === 'final' && isN()) acts.push(`<button class="btn danger" data-act="batal">Batalkan akta</button>`);
+    if (a.status === 'review' && !isN() && can('akta')) acts.push(`<button class="btn" data-act="tarik">Tarik kembali untuk diedit</button>`);
+    if (canDelDraf(a)) acts.push(`<button class="btn danger" data-act="hapusDraf">Hapus draf</button>`);
     setTitle(a.judul);
     $('#view').innerHTML = `<div class="row" style="margin-bottom:10px">${badgeAkta(a.status)}${a.nomor ? `<span class="b acc">Nomor ${esc(a.nomor)}</span>` : ''}<a class="small" href="#/berkas/${b.id}/akta">${esc(b.nomor || '')} · ${esc(b.judul || '')}</a><span class="sp"></span>${acts.join('')}</div>
       ${a.catatanReview && a.status === 'draf' ? `<div class="warnbox" style="margin-bottom:10px"><b>Catatan notaris:</b> ${esc(a.catatanReview)}</div>` : ''}
@@ -582,6 +599,8 @@ window.AppViews = function (A) {
       if (act === 'ajukan') { if (missing.length && !confirm(`${missing.length} isian masih kosong. Tetap ajukan?`)) return; a.status = 'review'; delete a.catatanReview; save(a); const bb = get(a.berkasId); if (bb) { riwayat(bb, `Draf "${a.judul}" diajukan ke notaris`); if (stageIx(bb.tahap) < 3) bb.tahap = 'review'; save(bb); } log('Ajukan review', a.judul); rerender(); }
       if (act === 'kembali') { const c = prompt('Catatan untuk staf (apa yang perlu diperbaiki):'); if (c == null) return; a.status = 'draf'; a.catatanReview = c; save(a); log('Kembalikan draf', a.judul); rerender(); }
       if (act === 'final') finalize(a, missing, warns);
+      if (act === 'tarik') { a.status = 'draf'; save(a); const bb = get(a.berkasId); if (bb) { riwayat(bb, `Draf "${a.judul}" ditarik kembali dari review untuk diedit`); save(bb); } log('Tarik draf dari review', a.judul); rerender(); }
+      if (act === 'hapusDraf') hapusDraf(a, () => (location.hash = '#/berkas/' + a.berkasId + '/akta'));
       if (act === 'batal') { const c = prompt('Alasan pembatalan (tetap tercatat di repertorium):'); if (!c) return; a.status = 'batal'; a.alasanBatal = c; save(a); log('Batalkan akta', `${a.nomor} ${a.judul}`); rerender(); }
     };
   }
