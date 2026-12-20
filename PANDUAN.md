@@ -15,6 +15,9 @@
 - **Dokumen persyaratan** per layanan diatur di Pengaturan → Dokumen persyaratan. Di tiap pekerjaan, siapa pun yang punya akses bisa mengunggah sendiri (foto HP/PDF/Word), item otomatis tercentang, dan item bisa ditambah/dihapus.
 - **Sinkron otomatis**: perubahan dikirim ke Drive 2–3 detik setelah disimpan; perangkat lain memeriksa pembaruan setiap 15 detik dan saat aplikasi dibuka/kembali online. Tombol **⟳ Sinkronkan** di kiri bawah memaksa sinkron saat itu juga.
 
+## Update otomatis
+Setiap kali ada versi baru, semua perangkat yang membuka aplikasi memperbarui sendiri dalam ±2 menit (atau saat aplikasi dibuka lagi). Pengguna yang sedang masuk tetap masuk; kalau sedang mengisi formulir, pembaruan menunggu sampai selesai.
+
 ## Pindah Drive kantor ke databasenotarislina@gmail.com
 1. Unduh cadangan: Pengaturan → Keamanan & cadangan → **Unduh cadangan (.anx)**.
 2. Pengaturan → Sinkron Drive → **Putuskan**, lalu **Hubungkan Google Drive** dan login dengan **databasenotarislina@gmail.com**. Data kantor terunggah ke Drive akun itu.

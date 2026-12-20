@@ -66,13 +66,50 @@
   const gate = $('#gate'), shell = $('#shell');
   function showGate(html, onMount) { shell.hidden = true; gate.innerHTML = html; if (onMount) onMount(gate); }
 
+  /* ---------- Update otomatis ke semua perangkat ----------
+     Setiap rilis menaikkan version.json. Aplikasi mengecek tiap 2 menit & saat dibuka; bila ada versi baru,
+     service worker diperbarui lalu halaman dimuat ulang sendiri. Pengguna yang sedang masuk tetap masuk (tanpa PIN ulang). */
+  const APP_VERSION = 14;
+  let updPending = false;
+  async function checkUpdate() {
+    try {
+      const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+      const v = (await r.json()).v; if (!(v > APP_VERSION) || updPending) return;
+      updPending = true;
+      const reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
+      if (reg) { try { await reg.update(); } catch (e) { /* abaikan */ } }
+      let done = false; const go = () => { if (!done) { done = true; applyUpdate(); } };
+      if (navigator.serviceWorker && reg) navigator.serviceWorker.addEventListener('controllerchange', go, { once: true });
+      setTimeout(go, reg ? 15000 : 500);
+    } catch (e) { /* offline: abaikan */ }
+  }
+  function applyUpdate() {
+    const busy = sheet.open || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && S.user);
+    if (busy) { const bn = $('#syncBanner'); if (bn && S.user) { bn.style.display = ''; bn.innerHTML = '<b>Versi baru Assist Notaris siap.</b> Akan diperbarui otomatis setelah Anda selesai mengisi. <u>Ketuk untuk perbarui sekarang</u>.'; bn.onclick = reloadNow; } return setTimeout(applyUpdate, 10000); }
+    reloadNow();
+  }
+  function reloadNow() {
+    try { if (S.user) sessionStorage.setItem('wn_resume', JSON.stringify({ u: S.user.id, h: location.hash, t: Date.now() })); } catch (e) { /* abaikan */ }
+    location.reload();
+  }
+  function resumeAfterUpdate() {
+    try {
+      const r = JSON.parse(sessionStorage.getItem('wn_resume') || 'null'); sessionStorage.removeItem('wn_resume');
+      if (!r || Date.now() - r.t > 120000) return false;
+      const u = get(r.u); if (!u || u.aktif === false) return false;
+      S.user = u; if (r.h) history.replaceState(null, '', r.h); startShell(); toast('Assist Notaris diperbarui ke versi terbaru'); return true;
+    } catch (e) { return false; }
+  }
+  setInterval(checkUpdate, 120000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+
   async function boot() {
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
     S.header = await V.get('kv', 'header');
-    if (!S.header) return screenWelcome();
+    if (!S.header) { setTimeout(checkUpdate, 3000); return screenWelcome(); }
     const askPw = LS.getItem('wn_askpw') === '1';
     const raw = askPw ? null : await V.deviceUnwrap();
-    if (raw) { await V.openRaw(raw); await loadData(); return screenLogin(); }
+    if (raw) { await V.openRaw(raw); await loadData(); setTimeout(checkUpdate, 3000); if (resumeAfterUpdate()) return; return screenLogin(); }
     screenPassword();
   }
   async function loadData() {

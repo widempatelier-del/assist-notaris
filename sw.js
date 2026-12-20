@@ -1,6 +1,6 @@
 /* Service worker: aplikasi tetap terbuka tanpa internet.
    Termasuk pustaka pembaca dokumen di lib/ agar baca KTP jalan offline. */
-const CACHE = 'anotaris-v13';
+const CACHE = 'anotaris-v14';
 const RUNTIME = 'anotaris-lib-v1';
 const SHELL = ['./', 'index.html', 'style.css', 'core.js', 'templates.js', 'vault.js', 'sync.js', 'docx.js', 'ocr.js', 'app.js', 'cetak.js', 'keuangan.js', 'views.js', 'fase3.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'lib/tesseract.min.js', 'lib/worker.min.js', 'lib/tesseract-core-lstm.js', 'lib/tesseract-core-lstm.wasm', 'lib/ind.traineddata.gz', 'lib/jspdf.umd.min.js', 'assets/logo-ppat.png', 'assets/logo-notaris.png'];
 self.addEventListener('install', (e) => {
@@ -18,6 +18,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (url.origin !== location.origin) return; // Google API tidak di-cache
+  if (url.pathname.endsWith('/version.json')) return; // selalu dari internet untuk cek versi baru
   e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => {
     const net = fetch(req).then((res) => { if (res && res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone())); return res; }).catch(() => hit);
     return hit || net;
