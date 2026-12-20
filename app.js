@@ -144,7 +144,7 @@
       <p class="small muted" id="msg"></p></div>`, (g) => {
       $('#back', g).onclick = screenWelcome;
       $('#go', g).onclick = async () => {
-        const id = $('[name=client]', g).value.trim(); if (!id) return toast('Isi Client ID');
+        const id = $('[name=client]', g).value.replace(/\s+/g, '');
         LS.setItem(DS.K.client, id); $('#msg', g).textContent = 'Menghubungkan…';
         try {
           await DS.connect(); const header = await DS.fetchHeader();
@@ -451,7 +451,7 @@
       const b = e.target.closest('[data-act]'); if (!b) return;
       const act = b.dataset.act;
       if (act === 'uAdd' || act === 'uEdit') editUser(act === 'uEdit' ? get(b.dataset.id) : null);
-      if (act === 'driveOn') { const id = $('[name=client]', v).value.trim(); if (!id) return toast('Isi Client ID dulu'); LS.setItem(DS.K.client, id); try { await DS.connect(); S.dirty = true; await runSync(true); log('Hubungkan Google Drive'); rerender(); } catch (err) { toast(err.message); } }
+      if (act === 'driveOn') { const id = $('[name=client]', v).value.replace(/\s+/g, ''); LS.setItem(DS.K.client, id); try { await DS.connect(); S.dirty = true; await runSync(true); log('Hubungkan Google Drive'); rerender(); } catch (err) { toast(err.message); } }
       if (act === 'driveOff') { if (confirm('Putuskan sinkron di perangkat ini? Data lokal tetap ada.')) { DS.disconnect(); rerender(); updateSyncUi(); } }
       if (act === 'syncNow') { await runSync(true); rerender(); }
       if (act === 'bExp') exportBackup();

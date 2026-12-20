@@ -15,7 +15,8 @@
   let tokenClient = null, tokenClientFor = '', token = null, tokenExp = 0, gsiPromise = null;
   try { const t = LS.getItem('wn_tok'), e = Number(LS.getItem('wn_tok_exp')) || 0; if (t && Date.now() < e && LS.getItem('wn_tok_scope') === SCOPE) { token = t; tokenExp = e; } } catch (err) { /* abaikan */ }
   const keepToken = () => { try { if (token) { LS.setItem('wn_tok', token); LS.setItem('wn_tok_exp', String(tokenExp)); LS.setItem('wn_tok_scope', SCOPE); } else { LS.removeItem('wn_tok'); LS.removeItem('wn_tok_exp'); } } catch (err) { /* abaikan */ } };
-  const clientId = () => (LS.getItem(K.client) || '').trim();
+  const DEFAULT_CLIENT = '894146044930-ht49a4qde5dq1ke97h1hahk9csejnt1v.apps.googleusercontent.com';
+  const clientId = () => { const v = (LS.getItem(K.client) || '').replace(/\s+/g, ''); return /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(v) ? v : DEFAULT_CLIENT; };
   const isConnected = () => LS.getItem(K.on) === '1' && !!clientId();
   const hasToken = () => !!token && Date.now() < tokenExp;
   const lastSync = () => Number(LS.getItem(K.last)) || 0;
