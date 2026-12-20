@@ -31,8 +31,8 @@
     });
     return gsiPromise;
   }
-  async function getToken(interactive) {
-    if (hasToken()) return token;
+  async function getToken(interactive, prompt = '') {
+    if (hasToken() && !prompt) return token;
     if (!interactive) throw new Error('Perlu login');
     const id = clientId(); if (!id) throw new Error('Client ID Google belum diisi');
     await loadGsi();
@@ -43,7 +43,7 @@
         token = r.access_token; tokenExp = Date.now() + ((Number(r.expires_in) || 3600) - 90) * 1000; keepToken(); res(token);
       };
       tokenClient.error_callback = (e) => rej(new Error('Perlu login (' + ((e && e.type) || 'popup') + ')'));
-      tokenClient.requestAccessToken({ prompt: '' });
+      tokenClient.requestAccessToken({ prompt });
     });
   }
   async function api(url, opts = {}) {
@@ -87,7 +87,7 @@
   }
   const upload = (fileId, payload) => api(`${U}/${fileId}?uploadType=media&fields=version`, { method: 'PATCH', headers: { 'Content-Type': 'application/octet-stream' }, body: JSON.stringify(payload) });
 
-  async function connect() { await getToken(true); LS.setItem(K.on, '1'); }
+  async function connect() { token = null; tokenExp = 0; await getToken(true, 'select_account'); LS.setItem(K.on, '1'); }
   function disconnect() { [K.on, K.folder, K.file, K.last, K.ver, K.att].forEach((k) => LS.removeItem(k)); token = null; tokenExp = 0; keepToken(); }
 
   /** Ambil header kantor dari Drive (untuk perangkat baru). null = belum ada data kantor di Drive ini. */
