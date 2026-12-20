@@ -320,7 +320,7 @@
     { id: 'sewa', label: 'Perjanjian Sewa Menyewa', kategori: 'notaris', dok: ['ktp', 'npwp', 'sertifikat', 'perjanjian'], template: 'sewa' },
     { id: 'cv', label: 'Pendirian CV', kategori: 'notaris', dok: ['ktp', 'npwp', 'namaBadan', 'modal', 'domisili'], ahu: true, template: 'cv' },
     { id: 'pt', label: 'Pendirian PT', kategori: 'notaris', dok: ['ktp', 'npwp', 'namaBadan', 'modal', 'domisili'], ahu: true, template: 'pendirian-pt' },
-    { id: 'perubahan', label: 'Perubahan Anggaran Dasar / Data', kategori: 'notaris', dok: ['ad', 'sk', 'ktp', 'npwp'], ahu: true },
+    { id: 'perubahan', label: 'Perubahan Anggaran Dasar / Data (PKR / Sirkuler PT)', kategori: 'notaris', dok: ['ad', 'sk', 'ktp', 'npwp', 'perjanjian'], ahu: true, template: 'pkr-pt' },
     { id: 'waris', label: 'Keterangan Hak Waris / Wasiat', kategori: 'notaris', dok: ['ktp', 'kk', 'kematian', 'nikah'] },
     { id: 'fidusia', label: 'Akta Jaminan Fidusia', kategori: 'notaris', dok: ['ktp', 'npwp', 'perjanjian'] },
     { id: 'legalisasi', label: 'Legalisasi / Waarmerking', kategori: 'notaris', dok: ['ktp', 'perjanjian'] },

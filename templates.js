@@ -485,6 +485,130 @@ Akta ini diselesaikan pada waktu yang sama dengan tanggal dan waktu tersebut pad
 
 !>>>>**{{notaris.nama}}, {{notaris.gelar_singkat}}**`,
     },
+    {
+      id: 'sirkuler-perubahan', nama: 'Keputusan Sirkuler Para Pemegang Saham PT (di bawah tangan)', layanan: 'perubahan', kategori: 'notaris',
+      roles: [
+        { key: 'pemegang', label: 'Pemegang Saham', attrs: [{ key: 'saham', label: 'Jumlah saham (lembar)', type: 'number' }] },
+        { key: 'direksi', label: 'Direksi baru (kosongkan jika tidak ada perubahan pengurus)', optional: true, attrs: [{ key: 'jabatan', label: 'Jabatan (Direktur Utama / Direktur)', list: true }] },
+        { key: 'komisaris', label: 'Dewan Komisaris baru (opsional)', optional: true, attrs: [{ key: 'jabatan', label: 'Jabatan (Komisaris Utama / Komisaris)', list: true }] },
+        { key: 'kuasa', label: 'Penerima kuasa untuk menghadap Notaris' },
+      ],
+      fields: [
+        { key: 'nama_pt', label: 'Nama PT (lengkap, mis. PT ZHANATU ZAHRA MANDIRI)' },
+        { key: 'kedudukan_pt', label: 'Tempat kedudukan PT (mis. Kabupaten Sintang)' },
+        { key: 'akta_pendirian', label: 'Akta pendirian (nomor, tanggal, notaris)', def: 'Nomor __ tanggal __, dibuat di hadapan __, Notaris di __' },
+        { key: 'sk_pengesahan', label: 'SK pengesahan Menteri (nomor & tanggal)', def: 'Nomor AHU-__.AH.01.01.Tahun __ tanggal __' },
+        { key: 'akta_perubahan', label: 'Akta perubahan terakhir (opsional)' },
+        { key: 'nominal', label: 'Nilai nominal per lembar saham (Rp)', type: 'money' },
+        { key: 'keputusan', label: 'Keputusan yang diambil (satu per baris)', type: 'list' },
+      ],
+      body: `# KEPUTUSAN SIRKULER PARA PEMEGANG SAHAM
+# PERSEROAN TERBATAS {{nama_pt}}
+# (SEBAGAI PENGGANTI RAPAT UMUM PEMEGANG SAHAM)
+Kami, yang bertanda tangan di bawah ini, para pemegang saham Perseroan Terbatas **{{nama_pt}}**, berkedudukan di {{kedudukan_pt}}, yang didirikan berdasarkan akta {{akta_pendirian}}, yang telah memperoleh pengesahan dari Menteri Hukum Republik Indonesia berdasarkan Keputusan {{sk_pengesahan}}{{#if akta_perubahan}}, dan anggaran dasarnya terakhir diubah dengan akta {{akta_perubahan}}{{/if}} (selanjutnya disebut "**Perseroan**"), yaitu:
+{{#each pemegang}}
+{{no}}. {{this.komparisi}};
+>- pemilik {{this.saham}} ({{this.saham_huruf}}) lembar saham dalam Perseroan{{#if this.nilai_saham}}, dengan nilai nominal seluruhnya {{this.nilai_saham}} ({{this.nilai_saham_huruf}}){{/if}};
+{{/each}}- yang bersama-sama mewakili {{total_saham}} ({{total_saham_huruf}}) lembar saham atau 100% (seratus persen) dari seluruh saham yang telah dikeluarkan Perseroan.
+- Dengan memperhatikan ketentuan Pasal 91 Undang-Undang Nomor 40 Tahun 2007 tentang Perseroan Terbatas sebagaimana telah diubah, serta anggaran dasar Perseroan, bahwa pemegang saham dapat juga mengambil keputusan yang mengikat di luar Rapat Umum Pemegang Saham dengan syarat semua pemegang saham dengan hak suara menyetujui secara tertulis dengan menandatangani usul yang bersangkutan, maka dengan ini kami secara bulat memutuskan:
+{{#each keputusan}}
+{{no}}. {{this}};
+{{/each}}{{#if direksi}}- Menyetujui susunan anggota Direksi dan Dewan Komisaris Perseroan menjadi sebagai berikut:
+>**DIREKSI:**
+{{#each direksi}}
+>{{this.jabatan}} : {{this.sebutan}} {{this.nama}};
+{{/each}}{{#if komisaris}}>**DEWAN KOMISARIS:**
+{{#each komisaris}}
+>{{this.jabatan}} : {{this.sebutan}} {{this.nama}};
+{{/each}}{{/if}}{{/if}}- Memberikan kuasa dengan hak substitusi kepada {{#each kuasa}}{{this.sebutan}} **{{this.nama}}**{{/each}} untuk menghadap Notaris guna menyatakan keputusan ini dalam akta Notaris, serta melakukan segala tindakan yang diperlukan termasuk memberitahukan dan/atau memohon persetujuan perubahan data Perseroan kepada Menteri Hukum Republik Indonesia.
+- Keputusan ini mempunyai kekuatan yang sama dengan keputusan yang diambil dengan sah dalam Rapat Umum Pemegang Saham, dan berlaku sejak ditandatangani oleh seluruh pemegang saham.
+Ditandatangani di {{kedudukan_pt}}, pada tanggal {{akta.tanggal_angka}}.
+
+# PARA PEMEGANG SAHAM
+{{#each pemegang}}
+
+
+!{{no}}. ( {{this.nama}} )
+{{/each}}`,
+    },
+    {
+      id: 'pkr-pt', nama: 'Akta Pernyataan Keputusan Rapat / Keputusan Sirkuler Para Pemegang Saham PT', layanan: 'perubahan', kategori: 'notaris',
+      roles: [
+        { key: 'penghadap', label: 'Penghadap (penerima kuasa dari keputusan)' },
+        { key: 'pemegang', label: 'Pemegang Saham yang hadir / menandatangani', attrs: [{ key: 'saham', label: 'Jumlah saham (lembar)', type: 'number' }] },
+        { key: 'direksi', label: 'Direksi baru (kosongkan jika tidak ada perubahan pengurus)', optional: true, attrs: [{ key: 'jabatan', label: 'Jabatan (Direktur Utama / Direktur)', list: true }] },
+        { key: 'komisaris', label: 'Dewan Komisaris baru (opsional)', optional: true, attrs: [{ key: 'jabatan', label: 'Jabatan (Komisaris Utama / Komisaris)', list: true }] },
+      ],
+      fields: [
+        { key: 'nama_pt', label: 'Nama PT (lengkap, mis. PT ZHANATU ZAHRA MANDIRI)' },
+        { key: 'kedudukan_pt', label: 'Tempat kedudukan PT (mis. Kabupaten Sintang)' },
+        { key: 'akta_pendirian', label: 'Akta pendirian (nomor, tanggal, notaris)', def: 'Nomor __ tanggal __, dibuat di hadapan __, Notaris di __' },
+        { key: 'sk_pengesahan', label: 'SK pengesahan Menteri (nomor & tanggal)', def: 'Nomor AHU-__.AH.01.01.Tahun __ tanggal __' },
+        { key: 'akta_perubahan', label: 'Akta perubahan terakhir beserta penerimaan/persetujuan Menteri (opsional)' },
+        { key: 'tgl_keputusan', label: 'Tanggal keputusan / rapat (huruf & angka)', def: '' },
+        { key: 'tempat_rapat', label: 'Tempat & jam rapat — ISI hanya jika berupa RUPS; KOSONGKAN jika Keputusan Sirkuler' },
+        { key: 'jenis_rapat', label: 'Jenis rapat (jika RUPS)', def: 'Rapat Umum Pemegang Saham Luar Biasa' },
+        { key: 'jumlah_saham_pt', label: 'Jumlah seluruh saham yang telah dikeluarkan (lembar)', type: 'number' },
+        { key: 'nominal', label: 'Nilai nominal per lembar saham (Rp)', type: 'money' },
+        { key: 'keputusan', label: 'Keputusan / agenda yang disetujui (satu per baris)', type: 'list' },
+        { key: 'saksi1', label: 'Saksi 1 (identitas lengkap)' },
+        { key: 'saksi2', label: 'Saksi 2 (identitas lengkap)' },
+      ],
+      body: `{{#if tempat_rapat}}# PERNYATAAN KEPUTUSAN RAPAT
+# {{jenis_rapat}}{{else}}# PERNYATAAN KEPUTUSAN PARA PEMEGANG SAHAM
+# SEBAGAI PENGGANTI RAPAT UMUM PEMEGANG SAHAM (SIRKULER){{/if}}
+# PERSEROAN TERBATAS “{{nama_pt}}”
+# Nomor : {{akta.nomor}},-
+Pada hari ini, {{akta.hari}}, {{akta.tanggal_angka}} ({{akta.tanggal_huruf_saja}}).
+Pukul {{akta.jam_huruf}}.
+-Hadir dihadapan saya, **{{notaris.nama}}, {{notaris.gelar}}**, Notaris di {{notaris.kedudukan}}, dengan wilayah kerja {{notaris.wilayah_jabatan}}, dengan dihadiri oleh 2 (dua) orang saksi yang saya, Notaris kenal dan akan disebut pada bagian akhir akta ini:
+{{#each penghadap}}
+>{{no}}. {{this.komparisi}};
+{{/each}}-Penghadap saya, Notaris kenal berdasarkan kartu identitas yang diperlihatkan kepada saya, Notaris.
+-Penghadap bertindak dalam kedudukannya selaku penerima kuasa berdasarkan {{#if tempat_rapat}}keputusan {{jenis_rapat}}{{else}}Keputusan Para Pemegang Saham Sebagai Pengganti Rapat Umum Pemegang Saham (Keputusan Sirkuler){{/if}} Perseroan Terbatas **“{{nama_pt}}”** yang akan disebut di bawah ini, dan dengan demikian sah mewakili serta bertindak untuk dan atas nama Perseroan Terbatas **“{{nama_pt}}”**, berkedudukan di {{kedudukan_pt}}, yang didirikan berdasarkan akta {{akta_pendirian}}, yang telah memperoleh pengesahan dari Menteri Hukum Republik Indonesia berdasarkan Keputusan {{sk_pengesahan}}{{#if akta_perubahan}}, dan anggaran dasarnya terakhir diubah dengan akta {{akta_perubahan}}{{/if}} (selanjutnya disebut “**Perseroan**”).
+-Penghadap dalam kedudukannya tersebut menerangkan terlebih dahulu:
+{{#if tempat_rapat}}-Bahwa pada hari dan tanggal {{tgl_keputusan}}, bertempat di {{tempat_rapat}}, telah diselenggarakan {{jenis_rapat}} Perseroan (selanjutnya disebut “**Rapat**”), yang dihadiri oleh para pemegang saham dan/atau kuasanya, yaitu:
+{{else}}-Bahwa para pemegang saham Perseroan telah mengambil keputusan di luar Rapat Umum Pemegang Saham sebagaimana dimaksud dalam Pasal 91 Undang-Undang Nomor 40 Tahun 2007 tentang Perseroan Terbatas sebagaimana telah diubah, sebagaimana ternyata dalam Keputusan Para Pemegang Saham Sebagai Pengganti Rapat Umum Pemegang Saham tertanggal {{tgl_keputusan}}, yang dibuat di bawah tangan, bermeterai cukup dan aslinya dilekatkan pada minuta akta ini (selanjutnya disebut “**Keputusan Sirkuler**”), yang ditandatangani oleh seluruh pemegang saham Perseroan, yaitu:
+{{/if}}{{#each pemegang}}
+>{{no}}. {{this.sebutan}} **{{this.nama}}**, pemilik {{this.saham}} ({{this.saham_huruf}}) lembar saham{{#if this.nilai_saham}}, dengan nilai nominal seluruhnya {{this.nilai_saham}} ({{this.nilai_saham_huruf}}){{/if}};
+{{/each}}-Sehingga seluruhnya mewakili {{total_saham}} ({{total_saham_huruf}}) lembar saham{{#if jumlah_saham_pt}} dari {{jumlah_saham_pt}} ({{jumlah_saham_pt_huruf}}) lembar saham yang telah dikeluarkan oleh Perseroan{{/if}}{{#if tempat_rapat}}, sehingga ketentuan mengenai kuorum kehadiran sebagaimana diatur dalam anggaran dasar Perseroan telah terpenuhi dan Rapat berhak mengambil keputusan yang sah dan mengikat{{else}}, yaitu seluruh pemegang saham Perseroan dengan hak suara yang sah, sehingga Keputusan Sirkuler tersebut mempunyai kekuatan yang sama dengan keputusan Rapat Umum Pemegang Saham yang diambil dengan sah{{/if}}.
+-Selanjutnya penghadap bertindak dalam kedudukannya tersebut menerangkan bahwa {{#if tempat_rapat}}Rapat{{else}}para pemegang saham{{/if}} telah memutuskan dengan suara bulat:
+{{#each keputusan}}
+>{{no}}. {{this}};
+{{/each}}{{#if direksi}}-Menyetujui susunan anggota Direksi dan Dewan Komisaris Perseroan terhitung sejak tanggal {{#if tempat_rapat}}Rapat{{else}}Keputusan Sirkuler{{/if}} tersebut, dengan masa jabatan sebagaimana ditentukan dalam anggaran dasar Perseroan, menjadi sebagai berikut:
+>**-DIREKSI:**
+{{#each direksi}}
+>**{{this.jabatan}}** :: {{this.sebutan}} **{{this.nama}}**;
+{{/each}}{{#if komisaris}}>**-DEWAN KOMISARIS:**
+{{#each komisaris}}
+>**{{this.jabatan}}** :: {{this.sebutan}} **{{this.nama}}**;
+{{/each}}{{/if}}-Pengangkatan anggota Direksi dan Dewan Komisaris tersebut telah diterima oleh masing-masing yang bersangkutan.
+{{/if}}-Memberikan kuasa dengan hak substitusi kepada penghadap untuk menyatakan keputusan tersebut di atas dalam suatu akta yang dibuat di hadapan Notaris, serta memberitahukan dan/atau memohon persetujuan atas perubahan anggaran dasar dan/atau perubahan data Perseroan kepada Menteri Hukum Republik Indonesia, dan untuk itu melakukan segala tindakan yang diperlukan.
+-Selanjutnya penghadap bertindak dalam kedudukannya tersebut menerangkan dengan ini memberikan kuasa kepada saya, Notaris, dengan hak substitusi untuk mengajukan permohonan persetujuan dan/atau menyampaikan pemberitahuan atas perubahan anggaran dasar dan/atau perubahan data Perseroan sebagaimana termuat dalam akta ini kepada Menteri Hukum Republik Indonesia, membuat perubahan dan/atau tambahan dalam bentuk apapun yang diperlukan untuk memperoleh persetujuan atau penerimaan pemberitahuan tersebut, serta melakukan segala tindakan yang diperlukan sesuai peraturan perundang-undangan.
+-Penghadap menyatakan dengan ini menjamin akan:
+a. Informasi dan/atau data dan/atau dokumen yang disampaikan, diberikan dan dipertunjukkan kepada saya, Notaris dalam pembuatan akta ini adalah yang sebenarnya, sah serta berlaku terakhir pada saat menandatangani akta ini, serta kebenaran identitas penghadap dan para pemegang saham sesuai tanda pengenal yang disampaikan kepada saya, Notaris, dan bertanggung jawab sepenuhnya atas hal tersebut.
+b. Kewenangan penghadap adalah sah dan secara sah mewakili Perseroan; apabila di kemudian hari ternyata penghadap tidak sah atau tidak berwenang, maka penghadap memberikan kuasa dan kewenangan kepada saya, Notaris untuk membatalkan pendaftaran akta ini dan/atau memberikan kewenangan kepada Kementerian Hukum Republik Indonesia untuk membatalkan pendaftaran tersebut.
+c. Anggota Direksi dan anggota Dewan Komisaris yang diangkat berdasarkan keputusan tersebut (jika ada) setuju atas jabatannya dan tidak termasuk orang-orang yang menurut peraturan perundang-undangan dilarang untuk menjabat.
+-Penghadap menyatakan telah membaca dengan cermat serta mengetahui seluruh isi akta ini, serta telah mengerti dan memahami isi akta ini.
+-Bahwa apabila dalam pengeluaran salinan/kutipan/petikan dari minuta akta terdapat kekeliruan atau kesalahan ketik, maka Notaris akan melakukan pembetulan atas kesalahan ketik yang disesuaikan pada minuta akta.
+-Penghadap menyatakan dengan ini menjamin kebenaran, keaslian dan kelengkapan identitas pihak-pihak yang namanya tersebut dalam akta ini dan seluruh dokumen yang menjadi dasar dibuatnya akta ini, sehingga apabila di kemudian hari timbul sengketa dalam bentuk apapun karena akta ini, maka penghadap berjanji bertanggung jawab dan menanggung segala risiko yang timbul, serta membebaskan saya, Notaris dan para saksi dari segala tanggung jawab atas akibat hukum yang timbul karena sengketa tersebut.
+-Selanjutnya akta ini dibacakan oleh saya, Notaris, kemudian penghadap menyatakan telah mengerti, memahami dan menyetujui isi akta ini, dan kemudian penghadap membubuhkan sidik jari jempol kanan dan kirinya pada lembaran tersendiri di hadapan saya, Notaris, dan saksi-saksi, yang dilekatkan pada minuta akta ini.
+Akta ini diselesaikan pada waktu yang sama dengan tanggal dan waktu tersebut pada awal akta ini.
+## DEMIKIANLAH AKTA INI
+-Dibuat sebagai minuta dan dilangsungkan di {{notaris.kedudukan}}, pada hari dan tanggal tersebut dalam kepala akta ini, dengan dihadiri oleh saksi-saksi :
+1. {{saksi1}}
+2. {{saksi2}}
+-Keduanya karyawan Kantor Notaris;
+-Segera setelah akta ini saya, Notaris bacakan kepada penghadap dan saksi-saksi, maka akta ini ditandatangani oleh penghadap, saksi-saksi dan saya, Notaris.
+-Dilangsungkan dengan tanpa perubahan.
+
+
+!>>>>Notaris di {{notaris.kedudukan}}
+
+
+
+!>>>>**{{notaris.nama}}, {{notaris.gelar_singkat}}**`,
+    },
   ];
   root.DefaultTemplates = T;
 })(typeof self !== 'undefined' ? self : this);

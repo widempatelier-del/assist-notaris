@@ -485,6 +485,7 @@ window.AppViews = function (A) {
     const t = tplById(a.templateId) || { roles: [], fields: [] };
     const pihakByRole = {}; t.roles.forEach((r) => (pihakByRole[r.key] = (a.map[r.key] || []).map(get).filter(Boolean)));
     const nested = {}; Object.entries(a.fields || {}).forEach(([k, v]) => { const fl = t.fields.find((x) => x.key === k); setPath(nested, k, fl && fl.type === 'money' && v ? C.fmtRp(C.parseNum(v)) : fl && fl.type === 'list' ? String(v || '').split('\n').map((x) => x.trim()).filter(Boolean).map((ln) => (fl.cols ? fl.cols.reduce((o, c, i) => { o[c] = (ln.split('|')[i] || '').trim(); return o; }, {}) : ln)) : v); });
+    t.fields.filter((fl) => fl.type === 'number' && (a.fields || {})[fl.key]).forEach((fl) => { const n = C.parseNum(a.fields[fl.key]); if (n) { nested[fl.key] = n.toLocaleString('id-ID'); nested[fl.key + '_huruf'] = C.terbilang(n); } });
     if (t.fields.some((f) => f.key === 'tutup_buku') && !nested.tutup_buku) { const y = String(a.tanggal || C.isoDate()).slice(0, 4); nested.tutup_buku = `tiga puluh satu Desember ${C.terbilang(+y)} (31-12-${y})`; }
     const ctx = C.buildContext({ akta: a, berkas: get(a.berkasId), kantor: kantor(), pihakByRole, fields: nested });
     const dA = C.parseIso(a.tanggal); if (dA) ctx.akta.tanggal_angka = `${C.pad(dA.getDate())}-${C.pad(dA.getMonth() + 1)}-${dA.getFullYear()}`;
